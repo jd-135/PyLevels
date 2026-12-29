@@ -1,18 +1,19 @@
 import {db,fail,transaction} from './db.js';
 export async function overview(user){
  await db().query("UPDATE attempts a SET status='expired' FROM levels l WHERE a.level_id=l.id AND a.user_id=$1 AND a.status='active' AND a.started_at + l.minutes * interval '1 minute' < now()",[user.id]);
- const [levels,progress,attempts,board]=await Promise.all([
+ const [levels,progress,attempts,board,access]=await Promise.all([
  db().query('SELECT * FROM levels ORDER BY id'),
  db().query('SELECT * FROM progress WHERE user_id=$1',[user.id]),
  db().query('SELECT id,level_id,problem_id,status,score,feedback,started_at,submitted_at FROM attempts WHERE user_id=$1 ORDER BY started_at DESC',[user.id]),
- db().query("SELECT u.name,COALESCE(sum(p.points),0)::int AS points FROM users u LEFT JOIN progress p ON p.user_id=u.id WHERE u.role='student' GROUP BY u.id ORDER BY points DESC,u.name LIMIT 10")
+ db().query("SELECT u.name,COALESCE(sum(p.points),0)::int AS points FROM users u LEFT JOIN progress p ON p.user_id=u.id WHERE u.role='student' GROUP BY u.id ORDER BY points DESC,u.name LIMIT 10"),
+ db().query('SELECT level_id FROM level_access WHERE user_id=$1',[user.id])
  ]);
- return {levels:levels.rows,progress:progress.rows,attempts:attempts.rows,leaderboard:board.rows}
+ return {levels:levels.rows,progress:progress.rows,attempts:attempts.rows,leaderboard:board.rows,isAdmin:user.role==='admin',releasedLevels:access.rows.map(r=>r.level_id)}
 }
 export async function checkLevel(client,userId,id){
- const {rows:[level]}=await client.query('SELECT * FROM levels WHERE id=$1',[id]);
+ const {rows:[level]}=await client.query("SELECT l.*, (u.role='admin' OR (u.role='student' AND (l.released OR EXISTS(SELECT 1 FROM level_access a WHERE a.level_id=l.id AND a.user_id=u.id)))) AS override_access FROM levels l JOIN users u ON u.id=$2 WHERE l.id=$1",[id,userId]);
  if(!level)fail(404,'Level not found');
- if(level.prerequisite){
+ if(level.prerequisite&&!level.override_access){
   const {rows:[p]}=await client.query('SELECT passed FROM progress WHERE user_id=$1 AND level_id=$2',[userId,level.prerequisite]);
   if(!p?.passed)fail(403,'Complete the previous level first')
  }

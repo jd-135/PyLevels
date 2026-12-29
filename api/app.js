@@ -11,8 +11,11 @@ export default async function handler(req,res){
   const origin=req.headers.origin;
   if(origin&&new URL(origin).host!==req.headers.host)fail(403,'Invalid origin');
   const b=req.body||{};
-  if(['login','register'].includes(b.action))await rateLimit(req,res,'auth',20,900);
-  else await rateLimit(req,res,'api',300,60);
+  // Anonymous session checks do not need a database connection.
+  if(b.action!=='session'){
+   if(['login','register'].includes(b.action))await rateLimit(req,res,'auth',20,900);
+   else await rateLimit(req,res,'api',300,60);
+  }
   let result;
   if(b.action==='session')result={user:await currentUser(req),demoAvailable:process.env.PYLEVELS_LOCAL==='true'&&!process.env.VERCEL};
   else if(b.action==='register')result={user:await register(b,res)};
@@ -78,13 +81,30 @@ export default async function handler(req,res){
     }
     case 'adminData':{
      if(!['faculty','admin'].includes(u.role))fail(403,'Staff access required');
-     const [queue,students,levels,problems]=await Promise.all([
+     const [queue,students,levels,problems,access]=await Promise.all([
       db().query("SELECT a.*,u.name,u.email,p.title FROM attempts a JOIN users u ON u.id=a.user_id JOIN problems p ON p.id=a.problem_id WHERE a.status='pending' ORDER BY a.submitted_at"),
       db().query("SELECT u.id,u.name,u.email,COALESCE(sum(p.points),0)::int points,count(p.level_id)::int completed,(SELECT COALESCE(json_agg(json_build_object('level',a.level_id,'status',a.status,'score',a.score) ORDER BY a.started_at DESC),'[]') FROM attempts a WHERE a.user_id=u.id) attempts FROM users u LEFT JOIN progress p ON p.user_id=u.id WHERE u.role='student' GROUP BY u.id ORDER BY u.name"),
       db().query('SELECT * FROM levels ORDER BY id'),
-      db().query('SELECT * FROM problems ORDER BY level_id,id')
+      db().query('SELECT * FROM problems ORDER BY level_id,id'),
+      u.role==='admin'?db().query('SELECT user_id,level_id FROM level_access') : Promise.resolve({rows:[]})
      ]);
-     result={queue:queue.rows,students:students.rows,levels:levels.rows,canManage:u.role==='admin',problems:u.role==='admin'?problems.rows:[]};break
+     result={queue:queue.rows,students:students.rows,levels:levels.rows,canManage:u.role==='admin',problems:u.role==='admin'?problems.rows:[],access:access.rows};break
+    }
+    case 'setRelease':{
+     if(u.role!=='admin')fail(403,'Admin access required');
+     const {levelId,userId,enabled}=b;
+     if(!Number.isInteger(levelId)||typeof enabled!=='boolean'||(userId!=null&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)))fail(400,'Invalid release settings');
+     await transaction(async c=>{
+      const {rows:[l]}=await c.query('SELECT id FROM levels WHERE id=$1 FOR UPDATE',[levelId]);
+      if(!l)fail(404,'Level not found');
+      if(userId!=null){
+       const {rows:[student]}=await c.query("SELECT id FROM users WHERE id=$1 AND role='student'",[userId]);
+       if(!student)fail(404,'Student not found');
+       if(enabled)await c.query('INSERT INTO level_access(user_id,level_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[userId,levelId]);
+       else await c.query('DELETE FROM level_access WHERE user_id=$1 AND level_id=$2',[userId,levelId]);
+      }else await c.query('UPDATE levels SET released=$2 WHERE id=$1',[levelId,enabled]);
+     });
+     result={ok:true};break
     }
     case 'review':{
      if(!['faculty','admin'].includes(u.role))fail(403,'Staff access required');

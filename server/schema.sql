@@ -34,12 +34,17 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS rate_limits (
  bucket text PRIMARY KEY, hits integer NOT NULL, expires_at timestamptz NOT NULL
 );
+ALTER TABLE levels ADD COLUMN IF NOT EXISTS released boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS level_access (
+ user_id uuid NOT NULL REFERENCES users(id), level_id integer NOT NULL REFERENCES levels(id),
+ PRIMARY KEY(user_id,level_id)
+);
 -- The application accesses these tables through its server-side PostgreSQL
 -- connection. Do not expose password hashes, sessions or hidden tests via REST.
 DO $$
 DECLARE t text; r text;
 BEGIN
- FOREACH t IN ARRAY ARRAY['users','levels','problems','progress','drafts','attempts','sessions','rate_limits'] LOOP
+ FOREACH t IN ARRAY ARRAY['users','levels','problems','progress','drafts','attempts','sessions','rate_limits','level_access'] LOOP
   EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t);
   EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC',t);
   FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP

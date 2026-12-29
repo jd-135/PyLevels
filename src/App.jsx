@@ -63,7 +63,7 @@ export function PageHeading({eyebrow,title,subtitle}){return <div className="pag
 export function levelState(l,data){
  const done=data.progress.some(p=>p.level_id===l.id&&p.passed);
  if(done)return 'Completed';
- if(l.prerequisite&&!data.progress.some(p=>p.level_id===l.prerequisite&&p.passed))return 'Locked';
+ if(l.prerequisite&&!data.isAdmin&&!l.released&&!data.releasedLevels?.includes(l.id)&&!data.progress.some(p=>p.level_id===l.prerequisite&&p.passed))return 'Locked';
  return data.attempts.some(a=>a.level_id===l.id)?'Ongoing':'Not Started'
 }
 export function LevelGrid({data,go}){
