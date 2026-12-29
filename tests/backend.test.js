@@ -65,7 +65,7 @@ test('full local authentication, progression and review flow',async()=>{
   const {randomUUID}=await import('node:crypto');
   await database.query("INSERT INTO users(id,name,email,password_hash,role) VALUES($1,'Faculty','faculty@example.test',$2,'faculty')",[randomUUID(),await hashPassword('password123')]);
   const staff=await call('login',{email:'faculty@example.test',password:'password123'});
-  const review=await call('review',{id:second.result.attempt.id,score:80,feedback:'Good'},staff.cookie);
+  const review=await call('review',{id:second.result.attempt.id,score:90,feedback:'Good'},staff.cookie);
   assert.equal(review.result.points,300);
   assert.equal((await call('review',{id:second.result.attempt.id,score:90,feedback:'Again'},staff.cookie)).status,409);
  }finally{await database.end()}

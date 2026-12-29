@@ -2,6 +2,7 @@ import {randomUUID,randomInt} from 'node:crypto';
 import {db,fail,transaction} from './db.js';
 import {checkLevel} from './data.js';
 import {runTestCases,publicResults} from './grading.js';
+import {isPassingScore} from './assessmentPolicy.js';
 
 export async function startAssessment(user,levelId){
  return transaction(async c=>{
@@ -61,16 +62,18 @@ export async function submitAssessment(user,id){
    const cases=await runTestCases(answer.code,answer.question_snapshot.cases);
    results.push({position:answer.position,score:100*cases.filter(x=>x.passed).length/cases.length,cases:publicResults(cases)});
   }
-  const score=Math.round(results.reduce((sum,r)=>sum+r.score,0)/2);
+  const rawScore=results.reduce((sum,r)=>sum+r.score,0)/2;
+  const score=Math.floor(rawScore*100)/100;
+  const passed=isPassingScore(rawScore);
   const outcome=await transaction(async c=>{
    const {rows:[l]}=await c.query('SELECT reward FROM levels WHERE id=$1',[data.a.level_id]);
-   await c.query('UPDATE assessment_attempts SET status=$2,score=$3,feedback=$4 WHERE id=$1',[id,score>=60?'passed':'failed',score,'Automated grading']);
+   await c.query('UPDATE assessment_attempts SET status=$2,score=$3,feedback=$4 WHERE id=$1',[id,passed?'passed':'failed',score,'Automated grading']);
    let points=0;
-   if(score>=60){
+   if(passed){
     const inserted=await c.query('INSERT INTO progress(user_id,level_id,passed,points) VALUES($1,$2,true,$3) ON CONFLICT(user_id,level_id) DO NOTHING RETURNING points',[user.id,data.a.level_id,l.reward]);
     points=inserted.rows[0]?.points||0
    }
-   return {passed:score>=60,score,points}
+   return {passed,score,points}
   });
   return {...outcome,results}
  }catch(e){

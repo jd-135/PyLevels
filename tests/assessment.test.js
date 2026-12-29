@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
+import {isPassingScore} from '../server/assessmentPolicy.js';
+
+test('pass boundary is 90 percent',()=>{
+ assert.equal(isPassingScore(89),false);
+ assert.equal(isPassingScore(89.99),false);
+ assert.equal(isPassingScore(90),true);
+ assert.equal(isPassingScore(100),true);
+});
 
 test('assessment selects two private questions and isolates student access',async()=>{
  process.env.PYLEVELS_LOCAL='true';
@@ -70,7 +78,7 @@ test('assessment selects two private questions and isolates student access',asyn
   assert.equal(status,200);
   assert.equal(response.queue.length,1);
   assert.equal(response.queue[0].answers.length,2);
-  await handler({method:'POST',headers:{cookie},body:{action:'assessmentReview',id:manual.id,score:75,feedback:'Good work'}},res);
+  await handler({method:'POST',headers:{cookie},body:{action:'assessmentReview',id:manual.id,score:90,feedback:'Good work'}},res);
   assert.equal(response.ok,true);
   assert.equal((await d.query('SELECT points FROM progress WHERE user_id=$1 AND level_id=2',[other.id])).rows[0].points,200);
   status=200;

@@ -3,6 +3,7 @@ import {currentUser,requireUser,register,login,logout} from '../server/auth.js';
 import {overview,checkLevel,getProblem,safeProblem,startAttempt,finishAttempt} from '../server/data.js';
 import {runTestCases,publicResults} from '../server/grading.js';
 import {rateLimit} from '../server/rateLimit.js';
+import {isPassingScore} from '../server/assessmentPolicy.js';
 import {startAssessment,getAssessment,saveAssessmentAnswer,submitAssessment} from '../server/assessment.js';
 const codeValue=v=>{if(typeof v!=='string'||!v.trim()||v.length>100000)fail(400,'Provide code under 100,000 characters');return v};
 export default async function handler(req,res){
@@ -51,8 +52,9 @@ export default async function handler(req,res){
       const {rows:[a]}=await c.query("SELECT * FROM assessment_attempts WHERE id=$1 FOR UPDATE",[b.id]);
       if(!a||a.status!=='pending')fail(409,'Submission is no longer pending');
       const {rows:[l]}=await c.query('SELECT reward FROM levels WHERE id=$1',[a.level_id]);
-      await c.query('UPDATE assessment_attempts SET status=$2,score=$3,feedback=$4,reviewer_id=$5 WHERE id=$1',[a.id,score>=60?'passed':'failed',score,b.feedback,u.id]);
-      if(score>=60)await c.query('INSERT INTO progress(user_id,level_id,passed,points) VALUES($1,$2,true,$3) ON CONFLICT(user_id,level_id) DO NOTHING',[a.user_id,a.level_id,l.reward]);
+      const passed=isPassingScore(score);
+      await c.query('UPDATE assessment_attempts SET status=$2,score=$3,feedback=$4,reviewer_id=$5 WHERE id=$1',[a.id,passed?'passed':'failed',score,b.feedback,u.id]);
+      if(passed)await c.query('INSERT INTO progress(user_id,level_id,passed,points) VALUES($1,$2,true,$3) ON CONFLICT(user_id,level_id) DO NOTHING',[a.user_id,a.level_id,l.reward]);
       return {ok:true}
      });break
     }

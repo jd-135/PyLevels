@@ -1,4 +1,5 @@
 import {db,fail,transaction} from './db.js';
+import {isPassingScore} from './assessmentPolicy.js';
 export async function overview(user){
  await db().query("UPDATE attempts a SET status='expired' FROM levels l WHERE a.level_id=l.id AND a.user_id=$1 AND a.status='active' AND a.started_at + l.minutes * interval '1 minute' < now()",[user.id]);
  await db().query("UPDATE assessment_attempts SET status='expired' WHERE user_id=$1 AND status='active' AND started_at + interval '60 minutes' < now()",[user.id]);
@@ -48,7 +49,7 @@ export async function startAttempt(user,id,problemId){
 }
 export async function finishAttempt(c,attempt,score,feedback,reviewer=null){
  const {rows:[level]}=await c.query('SELECT reward FROM levels WHERE id=$1',[attempt.level_id]);
- const passed=score>=60;
+ const passed=isPassingScore(score);
  await c.query("UPDATE attempts SET status=$2,score=$3,feedback=$4,reviewer_id=$5,submitted_at=now() WHERE id=$1",[attempt.id,passed?'passed':'failed',score,feedback,reviewer]);
  if(passed)await c.query('INSERT INTO progress(user_id,level_id,passed,points) VALUES($1,$2,true,$3) ON CONFLICT(user_id,level_id) DO NOTHING',[attempt.user_id,attempt.level_id,level.reward]);
  return {passed,score,points:passed?level.reward:0}
