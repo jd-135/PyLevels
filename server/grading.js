@@ -1,4 +1,3 @@
-import compile from './compilerProxy.js';
 export const trimTrailing=s=>String(s??'').replace(/\r\n/g,'\n').split('\n').map(l=>l.replace(/[\t ]+$/g,'')).join('\n').trimEnd();
 let wandboxCompiler;
 async function runAvailableWandbox(code,stdin){
@@ -12,7 +11,13 @@ async function runAvailableWandbox(code,stdin){
   wandboxCompiler=names[0];
  }
  const started=Date.now();
- const response=await fetch('https://wandbox.org/api/compile.json',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),body:JSON.stringify({compiler:wandboxCompiler,code,stdin:stdin||''})});
+ let response;
+ for(let attempt=0;attempt<5;attempt++){
+  response=await fetch('https://wandbox.org/api/compile.json',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),body:JSON.stringify({compiler:wandboxCompiler,code,stdin:stdin||''})});
+  if(response.status!==429||attempt===4)break;
+  const retry=Number(response.headers?.get('retry-after'));
+  await new Promise(resolve=>setTimeout(resolve,Math.min(10000,Math.max(1000,Number.isFinite(retry)&&retry>0?retry*1000:1000*2**attempt))));
+ }
  if(!response.ok){wandboxCompiler=undefined;throw Error('Wandbox HTTP '+response.status)}
  const data=await response.json();
  const exitCode=Number.parseInt(data.status??'0',10);
@@ -22,11 +27,15 @@ async function runAvailableWandbox(code,stdin){
  return {success,statusType:success?'success':'runtime_error',statusText:success?'Success':'Runtime error',stdout:data.program_output||'',stderr,compileOutput,time:((Date.now()-started)/1000).toFixed(3)+'s',exitCode,provider:'Wandbox '+wandboxCompiler};
 }
 export async function executePython(code,stdin){
- let status=200;
- try{return await new Promise((resolve,reject)=>{
-  const res={setHeader(){},status(n){status=n;return this},json(data){if(status>=500)reject(Object.assign(Error('Execution providers are unavailable. Please retry.'),{status:503}));else resolve(data)} ,end(){resolve({})}};
-  Promise.resolve(compile({method:'POST',body:{language:'python',code,stdin}},res)).catch(reject)
- })}catch(e){
+ try{
+  const headers={'Content-Type':'application/json','Accept':'application/json'};
+  if(process.env.JUDGE0_API_KEY){headers['X-RapidAPI-Key']=process.env.JUDGE0_API_KEY;if(process.env.JUDGE0_API_HOST)headers['X-RapidAPI-Host']=process.env.JUDGE0_API_HOST}
+  const response=await fetch(process.env.JUDGE0_API_URL||'https://ce.judge0.com/submissions?base64_encoded=false&wait=true',{method:'POST',headers,signal:AbortSignal.timeout(8000),body:JSON.stringify({source_code:code,language_id:100,stdin:stdin||''})});
+  if(!response.ok)throw Error('Judge0 unavailable');
+  const data=await response.json(),statusId=data?.status?.id||0;
+  if(statusId===0||statusId===1||statusId===2)throw Error('Judge0 did not complete');
+  return {success:statusId===3,statusType:statusId===3?'success':statusId===6?'compilation_error':statusId===5?'time_limit':'runtime_error',statusText:data?.status?.description||'Completed',stdout:data.stdout||'',stderr:data.stderr||'',compileOutput:data.compile_output||'',time:data.time?Number(data.time).toFixed(3)+'s':null,exitCode:data.exit_code??(statusId===3?0:1),provider:'Judge0 Sandbox'}
+ }catch(e){
   try{return await runAvailableWandbox(code,stdin)}
   catch(fallbackError){
    console.warn('Wandbox fallback unavailable:',fallbackError?.message||'unknown error');
