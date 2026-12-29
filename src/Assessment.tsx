@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {api} from './api';
 import {EditorPanel} from './components/EditorPanel';
 import {LANGUAGE_MAP} from './constants/languages';
@@ -7,17 +7,25 @@ import type {AssessmentProps,AssessmentView} from './assessmentTypes';
 
 export function Assessment({id,go,notify,refresh,completed}:AssessmentProps){
  const [view,setView]=useState<AssessmentView|null>(null),[index,setIndex]=useState(0),[now,setNow]=useState(Date.now()),[busy,setBusy]=useState(false),[input,setInput]=useState(''),[output,setOutput]=useState<{stdout?:string,stderr?:string}|null>(null);
+ const saveQueue=useRef<Promise<void>>(Promise.resolve());
+ const enqueueSave=(questions:AssessmentView['questions'])=>{
+  const pending=saveQueue.current.catch(()=>{}).then(async()=>{
+   for(const question of questions)await api('assessmentDraft',{id,questionId:question.id,code:question.code})
+  });
+  saveQueue.current=pending;
+  return pending
+ };
  useEffect(()=>{api('assessmentGet',{id}).then(setView).catch(e=>notify(e.message));const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[id]);
  useEffect(()=>{
-  if(!view||view.attempt.status!=='active')return;
-  const timer=setTimeout(()=>Promise.all(view.questions.map(x=>api('assessmentDraft',{id,questionId:x.id,code:x.code}))).catch((e:unknown)=>notify('Autosave failed: '+String(e))),1200);
+  if(!view||view.attempt.status!=='active'||busy)return;
+  const timer=setTimeout(()=>enqueueSave(view.questions).catch((e:unknown)=>notify('Autosave failed: '+String(e))),1200);
   return()=>clearTimeout(timer)
- },[view?.questions,id]);
+ },[view?.questions,id,busy]);
  if(!view)return <div className="empty">Loading assessment…</div>;
  const q=view.questions[index],attempt=view.attempt;
  const remaining=Math.max(0,Math.ceil((new Date(attempt.started_at).getTime()+3600000-now)/1000));
  function change(code:string){setView(v=>v?({...v,questions:v.questions.map((x,i)=>i===index?{...x,code}:x)}):v)}
- async function save(){if(!view)return;await Promise.all(view.questions.map(x=>api('assessmentDraft',{id,questionId:x.id,code:x.code})))}
+ async function save(){if(!view)return;await enqueueSave(view.questions)}
  async function run(){setBusy(true);try{setOutput(await runCode({language:'python',code:q.code,stdin:input}))}catch(e){notify(String(e))}finally{setBusy(false)}}
  async function submit(){setBusy(true);try{await save();const r=await api('assessmentSubmit',{id});if(document.fullscreenElement)await document.exitFullscreen();await refresh();if(r.passed)await completed(r.points);else notify(r.pending?'Submitted for review':'Assessment submitted');go('level/'+attempt.level_id)}catch(e){notify(String(e))}finally{setBusy(false)}}
  if(!q)return <div className="panel">This assessment is {attempt.status}. <button className="text-button" onClick={()=>go('level/'+attempt.level_id)}>Return to level</button></div>;
