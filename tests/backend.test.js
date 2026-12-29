@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {levels} from '../server/curriculum.js';
 import {problems} from '../server/problems.js';
 import {challenges} from '../server/challenges.js';
-import {runTestCases,publicResults} from '../server/grading.js';
+import {runTestCases,publicResults,executePython} from '../server/grading.js';
 test('seed has complete curriculum and reference solutions',()=>{
  assert.equal(levels.length,6);assert.equal(problems.filter(p=>p.level_id===1).length,10);
  for(const l of levels){const ps=[...problems,...challenges].filter(p=>p.level_id===l.id);assert.ok(ps.length>=7);for(const p of ps){assert.ok(p.reference_code);assert.ok(p.cases.length>=3);assert.ok(p.statement&&p.constraints&&p.input_format&&p.output_format)}}
@@ -15,6 +15,20 @@ test('grading is sequential, trims trailing whitespace, protects hidden cases',a
   active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,5));active--;return {success:true,stdout:stdin+'  \n',time:'0.01s',stderr:''}
  });
  assert.equal(max,1);assert.ok(results.every(r=>r.passed));assert.equal(publicResults(results)[1].expected,undefined)
+});
+test('grading uses an available Python 3.12 runtime if upstream providers fail',async()=>{
+ const original=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{
+  if(String(url).includes('/list.json'))return {ok:true,json:async()=>[{name:'cpython-3.12.7'},{name:'cpython-3.12.16'},{name:'cpython-3.13.1'}]};
+  if(String(url).includes('wandbox')&&JSON.parse(options.body).compiler==='cpython-3.12.16')return {ok:true,json:async()=>({status:'0',program_output:'42\n'})};
+  return {ok:false,status:500};
+ };
+ try{
+  const result=await executePython('print(42)','');
+  assert.equal(result.success,true);
+  assert.equal(result.stdout,'42\n');
+  assert.match(result.provider,/cpython-3\.12\.16/);
+ }finally{globalThis.fetch=original}
 });
 test('full local authentication, progression and review flow',async()=>{
  process.env.PYLEVELS_LOCAL='true';process.env.PYLEVELS_DATA_DIR='memory';
