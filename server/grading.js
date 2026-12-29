@@ -30,7 +30,9 @@ export async function executePython(code,stdin){
  try{
   const headers={'Content-Type':'application/json','Accept':'application/json'};
   if(process.env.JUDGE0_API_KEY){headers['X-RapidAPI-Key']=process.env.JUDGE0_API_KEY;if(process.env.JUDGE0_API_HOST)headers['X-RapidAPI-Host']=process.env.JUDGE0_API_HOST}
-  const response=await fetch(process.env.JUDGE0_API_URL||'https://ce.judge0.com/submissions?base64_encoded=false&wait=true',{method:'POST',headers,signal:AbortSignal.timeout(8000),body:JSON.stringify({source_code:code,language_id:100,stdin:stdin||''})});
+  const languageId=Number(process.env.JUDGE0_LANGUAGE_ID||100);
+  if(!Number.isSafeInteger(languageId)||languageId<1)throw Error('Invalid Judge0 language ID');
+  const response=await fetch(process.env.JUDGE0_API_URL||'https://ce.judge0.com/submissions?base64_encoded=false&wait=true',{method:'POST',headers,signal:AbortSignal.timeout(8000),body:JSON.stringify({source_code:code,language_id:languageId,stdin:stdin||''})});
   if(!response.ok)throw Error('Judge0 unavailable');
   const data=await response.json(),statusId=data?.status?.id||0;
   if(statusId===0||statusId===1||statusId===2)throw Error('Judge0 did not complete');

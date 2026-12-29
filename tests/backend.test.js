@@ -36,6 +36,24 @@ test('grading uses an available Python 3.12 runtime if upstream providers fail',
   assert.equal(attempts,2);
  }finally{globalThis.fetch=original}
 });
+test('grading uses the configured Judge0 Python language ID',async()=>{
+ const original=globalThis.fetch,previous=process.env.JUDGE0_LANGUAGE_ID;
+ process.env.JUDGE0_LANGUAGE_ID='71';
+ let languageId;
+ globalThis.fetch=async(_url,options)=>{
+  languageId=JSON.parse(options.body).language_id;
+  return {ok:true,json:async()=>({status:{id:3},stdout:'ok\n'})}
+ };
+ try{
+  const result=await executePython('print("ok")','');
+  assert.equal(result.success,true);
+  assert.equal(languageId,71);
+ }finally{
+  globalThis.fetch=original;
+  if(previous===undefined)delete process.env.JUDGE0_LANGUAGE_ID;
+  else process.env.JUDGE0_LANGUAGE_ID=previous;
+ }
+});
 test('full local authentication, progression and review flow',async()=>{
  process.env.PYLEVELS_LOCAL='true';process.env.PYLEVELS_DATA_DIR='memory';
  const {db}=await import('../server/db.js');
