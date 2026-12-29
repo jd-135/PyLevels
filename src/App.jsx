@@ -2,8 +2,10 @@ import React,{useEffect,useState,useCallback} from 'react';
 import {LayoutDashboard,Layers3,Code2,Trophy,ShieldCheck,LogOut,Menu,X,ArrowRight,Lock,Check,Clock,Target,BookOpen,ChevronRight,Sparkles,Terminal,GraduationCap,Flame,PanelLeftClose} from 'lucide-react';
 import {api} from './api';
 import {Illustration} from './Illustration';
+import {motion, useReducedMotion} from 'motion/react';
 import {LevelView,ProblemView,PracticeView} from './Learning';
 import {AdminView} from './Admin';
+import {Assessment} from './Assessment';
 
 const go=path=>{location.hash=path};
 const route=()=>location.hash.slice(1)||'dashboard';
@@ -48,6 +50,7 @@ export default function App(){
      {section==='dashboard'&&<Dashboard data={data} go={go}/>}
      {section==='levels'&&<><PageHeading eyebrow="LEARNING PATH" title="Learning levels" subtitle="Follow your syllabus from Python fundamentals to exception handling."/><LevelGrid data={data} go={go}/></>}
      {section==='level'&&<LevelView key={path} id={path.split('/')[1]} {...common}/>}
+     {section==='assessment'&&<Assessment key={path} id={path.split('/')[1]} {...common}/>}
      {section==='practice'&&<PracticeView {...common}/>}
      {section==='problem'&&<ProblemView key={path} id={path.split('/')[1]} attemptId={path.split('/')[2]} {...common}/>}
      {section==='leaderboard'&&<><PageHeading eyebrow="COMMUNITY" title="Leaderboard" subtitle="See the highest scores across your learning cohort."/><Board rows={data.leaderboard}/></>}
@@ -80,13 +83,14 @@ export function LevelGrid({data,go}){
  })}</div>
 }
 function Dashboard({data,go}){
+ const reducedMotion=useReducedMotion();
  const count=data.progress.filter(p=>p.passed).length,total=data.levels.length,points=data.progress.reduce((s,p)=>s+p.points,0),percent=total?Math.round(100*count/total):0;
  const next=data.levels.find(l=>levelState(l,data)!=='Completed'&&levelState(l,data)!=='Locked');
  return <>
   <PageHeading title="Learning dashboard" subtitle="Your Python learning journey, all in one place."/>
-  <section className="hero"><div className="hero-copy"><div className="hero-tag"><span/> YOUR LEARNING PATH</div><h2>Build skills. Level up.</h2><p>Work through your Python syllabus with focused lessons, coding challenges, and assessments.</p>
+  <motion.section className="hero" initial={reducedMotion?false:{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:0.35}}><div className="hero-copy"><div className="hero-tag"><span/> YOUR LEARNING PATH</div><h2>Build skills. Level up.</h2><p>Work through your Python syllabus with focused lessons, coding challenges, and assessments.</p>
    <button className="primary" onClick={()=>go(next?'level/'+next.id:'levels')}>{count?'Continue learning':'Start learning'} <ArrowRight size={17}/></button>
-  </div><Illustration/></section>
+  </div><Illustration/></motion.section>
   <section className="stats-row">
    <div className="stat"><span className="stat-icon blue"><Layers3 size={20}/></span><div><small>Level progress</small><b>{count} <em>/ {total} levels</em></b></div></div>
    <div className="stat"><span className="stat-icon green"><Trophy size={20}/></span><div><small>Total points</small><b>{points} <em>pts</em></b></div></div>

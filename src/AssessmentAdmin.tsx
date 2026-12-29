@@ -1,0 +1,15 @@
+import React,{useEffect,useState} from 'react';
+import {api} from './api';
+type Answer={position:number,title:string,statement:string,code:string};
+type QueueItem={id:string,level_id:number,name:string,email:string,answers:Answer[]};
+type Question={id:string,level_id:number,title:string,active:boolean};
+export function AssessmentAdmin({notify,canManage}:{notify:(message:string)=>void,canManage:boolean}){
+ const [queue,setQueue]=useState<QueueItem[]>([]),[questions,setQuestions]=useState<Question[]>([]),[selected,setSelected]=useState(''),[editor,setEditor]=useState(''),[busy,setBusy]=useState(false);
+ async function load(){const q=await api('assessmentQueue');setQueue(q.queue);if(canManage)setQuestions((await api('assessmentBank')).questions)}
+ useEffect(()=>{load().catch(e=>notify(e.message))},[canManage]);
+ async function review(e:React.FormEvent<HTMLFormElement>,id:string){e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);try{await api('assessmentReview',{id,score:Number(f.get('score')),feedback:f.get('feedback')});await load();notify('Review saved')}catch(err){notify(String(err))}finally{setBusy(false)}}
+ async function save(){setBusy(true);try{await api('assessmentSave',{question:JSON.parse(editor)});await load();notify('Question saved')}catch(err){notify(String(err))}finally{setBusy(false)}}
+ function choose(id:string){setSelected(id);const q=questions.find(x=>x.id===id)||{level_id:1,title:'',statement:'',input_format:'',output_format:'',constraints:'',difficulty:'Easy',topic:'',cases:[{stdin:'',stdout:'',hidden:false},{stdin:'',stdout:'',hidden:true},{stdin:'',stdout:'',hidden:true}],reference_code:'',active:true};setEditor(JSON.stringify(q,null,2))}
+ return <div className="lesson-list"><h2>Assessment review queue</h2>{queue.length?queue.map(a=><form className="panel lesson" key={a.id} onSubmit={e=>review(e,a.id)}><h2>{a.name} · Level {a.level_id}</h2>{a.answers.map(x=><div key={x.position}><h3>Question {x.position} · {x.title}</h3><p>{x.statement}</p><pre>{x.code}</pre></div>)}<label>Overall score (0–100)<input name="score" type="number" min="0" max="100" required/></label><label>Feedback<textarea name="feedback" required/></label><button className="primary" disabled={busy}>Submit review</button></form>):<p>No assessments awaiting review.</p>}
+ {canManage&&<section className="panel admin-editor"><h2>Private assessment bank</h2><p>At least 20 active questions are required for each level.</p><div className="facts">{[1,2,3,4,5,6].map(n=><span key={n}>Level {n} · {questions.filter(q=>q.level_id===n&&q.active).length}/20</span>)}</div><div className="filters"><select value={selected} onChange={e=>choose(e.target.value)}><option value="">Choose question</option>{questions.map(q=><option key={q.id} value={q.id}>Level {q.level_id} · {q.title}</option>)}</select><button className="run-btn" onClick={()=>choose('')}>New question</button></div>{editor&&<><label>Question JSON<textarea className="json-editor" value={editor} onChange={e=>setEditor(e.target.value)}/></label><button className="primary" disabled={busy} onClick={save}>Save question</button></>}</section>}</div>
+}

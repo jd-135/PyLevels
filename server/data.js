@@ -1,10 +1,11 @@
 import {db,fail,transaction} from './db.js';
 export async function overview(user){
  await db().query("UPDATE attempts a SET status='expired' FROM levels l WHERE a.level_id=l.id AND a.user_id=$1 AND a.status='active' AND a.started_at + l.minutes * interval '1 minute' < now()",[user.id]);
+ await db().query("UPDATE assessment_attempts SET status='expired' WHERE user_id=$1 AND status='active' AND started_at + interval '60 minutes' < now()",[user.id]);
  const [levels,progress,attempts,board,access]=await Promise.all([
  db().query('SELECT * FROM levels ORDER BY id'),
  db().query('SELECT * FROM progress WHERE user_id=$1',[user.id]),
- db().query('SELECT id,level_id,problem_id,status,score,feedback,started_at,submitted_at FROM attempts WHERE user_id=$1 ORDER BY started_at DESC',[user.id]),
+ db().query("SELECT id,level_id,problem_id,status,score,feedback,started_at,submitted_at,'legacy' AS kind FROM attempts WHERE user_id=$1 UNION ALL SELECT id,level_id,NULL AS problem_id,status,score,feedback,started_at,submitted_at,'assessment' AS kind FROM assessment_attempts WHERE user_id=$1 ORDER BY started_at DESC",[user.id]),
  db().query("SELECT u.name,COALESCE(sum(p.points),0)::int AS points FROM users u LEFT JOIN progress p ON p.user_id=u.id WHERE u.role='student' GROUP BY u.id ORDER BY points DESC,u.name LIMIT 10"),
  db().query('SELECT level_id FROM level_access WHERE user_id=$1',[user.id])
  ]);

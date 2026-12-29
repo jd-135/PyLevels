@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {api} from './api';
 import {PageHeading} from './App';
+import {AssessmentAdmin} from './AssessmentAdmin';
 export function AdminView({notify,refresh}){
  const [data,setData]=useState(null),[tab,setTab]=useState('Grading queue'),[selected,setSelected]=useState(''),[editor,setEditor]=useState(''),[busy,setBusy]=useState(false);
  const [releaseLevel,setReleaseLevel]=useState('1'),[releaseStudent,setReleaseStudent]=useState('');
@@ -12,11 +13,12 @@ export function AdminView({notify,refresh}){
   setEditor(JSON.stringify(item,null,2))
  }
  if(!data)return <div className="empty">Loading staff workspace…</div>;
- const tabs=['Grading queue','Student progress',...(data.canManage?['Level access','Levels','Problems']:[])];
+ const tabs=['Grading queue',...(data.canManage?['Assessments']:[]),'Student progress',...(data.canManage?['Level access','Levels','Problems']:[])];
  async function review(e,id){e.preventDefault();const f=new FormData(e.currentTarget);await action('review',{id,score:Number(f.get('score')),feedback:f.get('feedback')})}
  async function save(){try{const obj=JSON.parse(editor);await action(tab==='Levels'?'saveLevel':'saveProblem',{[tab==='Levels'?'level':'problem']:obj})}catch(e){notify(e.message)}}
  return <><PageHeading eyebrow="STAFF" title="Staff workspace" subtitle="Review submissions and manage the learning curriculum."/>
  <div className="tabs">{tabs.map(t=><button key={t} className={tab===t?'selected':''} onClick={()=>{setTab(t);setEditor('');setSelected('')}}>{t}</button>)}</div>
+ {tab==='Assessments'&&<AssessmentAdmin notify={notify} canManage={data.canManage}/>}
  {tab==='Grading queue'&&<div className="lesson-list">{data.queue.length?data.queue.map(a=><form key={a.id} className="panel lesson" onSubmit={e=>review(e,a.id)}><div className="eyebrow">{a.name} · LEVEL {a.level_id}</div><h2>{a.title}</h2><pre>{a.code}</pre><label>Score (0–100)<input name="score" type="number" min="0" max="100" required/></label><label>Feedback<textarea name="feedback" required/></label><button className="primary" disabled={busy}>Submit review</button></form>):<div className="panel empty">No submissions awaiting review.</div>}</div>}
  {tab==='Student progress'&&<div className="panel board">{data.students.map(s=><div className="student-progress" key={s.id}><div className="board-row"><b>{s.name}</b><span className="muted">{s.email}</span><span className="board-points">{s.completed} levels · {s.points} pts</span></div><details><summary>Assessment history</summary>{s.attempts.map((a,i)=><p key={i}>Level {a.level} · {a.status} {a.score!=null&&'· '+a.score+'%'}</p>)}{!s.attempts.length&&<p>No attempts yet.</p>}</details></div>)}</div>}
  {tab==='Level access'&&<div className="panel assessment-box">

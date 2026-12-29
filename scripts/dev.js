@@ -21,6 +21,6 @@ if(!process.env.DATABASE_URL){
  await db().end();
  console.log('Local database ready. Demo accounts use password pylevels123.');
 }
-const child=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1',...process.argv.slice(2)],{stdio:'inherit',env:process.env});
+const child=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1',...process.argv.slice(2)],{stdio:'inherit',env:process.env});
 child.on('exit',n=>process.exit(n??0));
 

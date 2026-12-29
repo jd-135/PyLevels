@@ -14,18 +14,17 @@ export function LevelView({id,data,go,refresh,notify}){
  const {level:l,problems}=detail;
  const active=data.attempts.find(a=>a.level_id===l.id&&['active','grading','pending'].includes(a.status));
  const used=data.attempts.filter(a=>a.level_id===l.id).length;
- async function start(){setBusy(true);try{const {attempt}=await api('start',{levelId:l.id,problemId:selected});await refresh();go('problem/'+attempt.problem_id+'/'+attempt.id)}catch(e){notify(e.message);await refresh()}finally{setBusy(false)}}
+ async function start(){setBusy(true);try{await document.documentElement.requestFullscreen?.().catch(()=>{});const {attempt}=await api('assessmentStart',{levelId:l.id});await refresh();go('assessment/'+attempt.id)}catch(e){notify(e.message);await refresh()}finally{setBusy(false)}}
  return <>
  <button className="back" onClick={()=>go('levels')}><ArrowLeft size={16}/> Learning levels</button>
  <PageHeading eyebrow={'LEVEL '+String(l.id).padStart(2,'0')} title={l.title} subtitle={l.topics.join(' · ')}/>
  <div className="tabs">{['Learn','Practice','Assessment'].map(t=><button className={t===tab?'selected':''} onClick={()=>setTab(t)} key={t}>{t}</button>)}</div>
  {tab==='Learn'&&<div className="lesson-list">{l.lessons.map((lesson,i)=><article className="panel lesson" key={i}><div className="eyebrow">LESSON {String(i+1).padStart(2,'0')}</div><h2>{lesson.title}</h2><p>{lesson.body}</p><pre>{lesson.example}</pre></article>)}<button className="primary" onClick={()=>setTab('Practice')}>Explore practice <ArrowRight size={16}/></button></div>}
  {tab==='Practice'&&<ProblemList problems={problems} go={go}/>}
- {tab==='Assessment'&&<div className="panel assessment-box"><div className="stat-icon blue"><Clock size={20}/></div><h2>Level assessment</h2><p>Choose a problem and start your timed assessment. A score of 60% or higher completes the level.</p>
- <div className="facts"><span>{l.minutes} minutes</span><span>{used}/{l.max_attempts} attempts used</span><span>{l.assessment}</span></div>
- {levelState(l,data)==='Completed'?<p className="success-text">Level completed. Your points have been awarded.</p>:active?.status==='pending'?<p>Submission is awaiting faculty review.</p>:active?.status==='active'?<button className="primary" onClick={()=>go('problem/'+active.problem_id+'/'+active.id)}>Resume assessment <ArrowRight size={16}/></button>:<>
- <label>Assessment problem<select value={selected} onChange={e=>setSelected(e.target.value)}>{problems.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
- <button className="primary" disabled={busy||used>=l.max_attempts||!selected} onClick={start}>{used>=l.max_attempts?'No attempts remaining':'Start assessment'} <ArrowRight size={16}/></button></>}
+ {tab==='Assessment'&&<div className="panel assessment-box"><div className="stat-icon blue"><Clock size={20}/></div><h2>Level assessment</h2><p>Answer two randomly selected questions in one hour. A score of 60% or higher completes the level.</p>
+ <div className="facts"><span>60 minutes</span><span>{used}/{l.max_attempts} attempts used</span><span>{l.assessment}</span></div>
+ {levelState(l,data)==='Completed'?<p className="success-text">Level completed. Your points have been awarded.</p>:active?.status==='pending'?<p>Submission is awaiting faculty review.</p>:active?.status==='active'?<button className="primary" onClick={()=>go(active.kind==='assessment'?'assessment/'+active.id:'problem/'+active.problem_id+'/'+active.id)}>Resume assessment <ArrowRight size={16}/></button>:<>
+ <button className="primary" disabled={busy||used>=l.max_attempts} onClick={start}>{used>=l.max_attempts?'No attempts remaining':'Start assessment'} <ArrowRight size={16}/></button></>}
  {data.attempts.filter(a=>a.level_id===l.id&&a.feedback).map(a=><p key={a.id}>Score: {a.score}% · {a.feedback}</p>)}
  </div>}
  </>

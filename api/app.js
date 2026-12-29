@@ -3,6 +3,7 @@ import {currentUser,requireUser,register,login,logout} from '../server/auth.js';
 import {overview,checkLevel,getProblem,safeProblem,startAttempt,finishAttempt} from '../server/data.js';
 import {runTestCases,publicResults} from '../server/grading.js';
 import {rateLimit} from '../server/rateLimit.js';
+import {startAssessment,getAssessment,saveAssessmentAnswer,submitAssessment} from '../server/assessment.js';
 const codeValue=v=>{if(typeof v!=='string'||!v.trim()||v.length>100000)fail(400,'Provide code under 100,000 characters');return v};
 export default async function handler(req,res){
  try{
@@ -24,6 +25,51 @@ export default async function handler(req,res){
   else{
    const u=await requireUser(req);
    switch(b.action){
+    case 'assessmentStart':result={attempt:await startAssessment(u,b.levelId)};break;
+    case 'assessmentGet':result=await getAssessment(u,b.id);break;
+    case 'assessmentDraft':await saveAssessmentAnswer(u,b.id,b.questionId,b.code);result={ok:true};break;
+    case 'assessmentSubmit':result=await submitAssessment(u,b.id);break;
+    case 'assessmentBank':{
+     if(u.role!=='admin')fail(403,'Admin access required');
+     const {rows}=await db().query('SELECT * FROM assessment_questions ORDER BY level_id,title');
+     result={questions:rows};break
+    }
+    case 'assessmentQueue':{
+     if(u.role!=='admin')fail(403,'Admin access required');
+     const {rows}=await db().query(`SELECT a.id,a.level_id,u.name,u.email,
+      json_agg(json_build_object('title',x.question_snapshot->>'title','statement',x.question_snapshot->>'statement','code',x.code,'position',x.position) ORDER BY x.position) AS answers
+      FROM assessment_attempts a JOIN users u ON u.id=a.user_id
+      JOIN assessment_answers x ON x.attempt_id=a.id JOIN assessment_questions q ON q.id=x.question_id
+      WHERE a.status='pending' GROUP BY a.id,u.id ORDER BY a.submitted_at`);
+     result={queue:rows};break
+    }
+    case 'assessmentReview':{
+     if(u.role!=='admin')fail(403,'Admin access required');
+     const score=Number(b.score);
+     if(!Number.isInteger(score)||score<0||score>100||typeof b.feedback!=='string'||!b.feedback.trim())fail(400,'Provide a score from 0 to 100 and feedback');
+     result=await transaction(async c=>{
+      const {rows:[a]}=await c.query("SELECT * FROM assessment_attempts WHERE id=$1 FOR UPDATE",[b.id]);
+      if(!a||a.status!=='pending')fail(409,'Submission is no longer pending');
+      const {rows:[l]}=await c.query('SELECT reward FROM levels WHERE id=$1',[a.level_id]);
+      await c.query('UPDATE assessment_attempts SET status=$2,score=$3,feedback=$4,reviewer_id=$5 WHERE id=$1',[a.id,score>=60?'passed':'failed',score,b.feedback,u.id]);
+      if(score>=60)await c.query('INSERT INTO progress(user_id,level_id,passed,points) VALUES($1,$2,true,$3) ON CONFLICT(user_id,level_id) DO NOTHING',[a.user_id,a.level_id,l.reward]);
+      return {ok:true}
+     });break
+    }
+    case 'assessmentSave':{
+     if(u.role!=='admin')fail(403,'Admin access required');
+     const p=b.question;
+     if(!p||!Number.isInteger(p.level_id)||!['title','statement','input_format','output_format','constraints','difficulty','topic'].every(k=>typeof p[k]==='string'&&p[k].trim())||!Array.isArray(p.cases)||p.cases.length<3||!p.cases.every(c=>typeof c.stdin==='string'&&typeof c.stdout==='string'))fail(400,'Provide a complete question and at least three cases');
+     const {randomUUID}=await import('node:crypto');
+     const id=p.id||randomUUID();
+     await db().query(`INSERT INTO assessment_questions(id,level_id,title,statement,input_format,output_format,constraints,difficulty,topic,cases,reference_code,active)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      ON CONFLICT(id) DO UPDATE SET level_id=excluded.level_id,title=excluded.title,statement=excluded.statement,input_format=excluded.input_format,
+      output_format=excluded.output_format,constraints=excluded.constraints,difficulty=excluded.difficulty,topic=excluded.topic,
+      cases=excluded.cases,reference_code=excluded.reference_code,active=excluded.active`,
+      [id,p.level_id,p.title,p.statement,p.input_format,p.output_format,p.constraints,p.difficulty,p.topic,JSON.stringify(p.cases),p.reference_code||'',p.active!==false]);
+     result={ok:true};break
+    }
     case 'overview':result=await overview(u);break;
     case 'level':{
      const level=await checkLevel(db(),u.id,b.id);
@@ -52,7 +98,7 @@ export default async function handler(req,res){
      if(!progress?.passed)fail(403,'Pass the level to view this solution');
      result={solution:p.reference_code};break
     }
-    case 'start':result={attempt:await startAttempt(u,b.levelId,b.problemId)};break;
+    case 'start':fail(410,'Start the new assessment from the level page');break;
     case 'attempt':{
      const {rows:[a]}=await db().query('SELECT * FROM attempts WHERE id=$1 AND user_id=$2',[b.id,u.id]);
      if(!a)fail(404,'Attempt not found');

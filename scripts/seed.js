@@ -7,6 +7,7 @@ import {challenges} from '../server/challenges.js';
 import {advanced} from '../server/advanced.js';
 try{
  await db().query(await readFile(new URL('../server/schema.sql',import.meta.url),'utf8'));
+ await db().query(await readFile(new URL('../server/assessment-schema.sql',import.meta.url),'utf8'));
  await transaction(async c=>{
   for(const l of levels){
    l.lessons=l.lessons.map(x=>({...x,body:lessonDescription(x.title)}));
