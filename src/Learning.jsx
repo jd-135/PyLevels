@@ -38,18 +38,19 @@ export function PracticeView({data,go,notify}){
  <div className="filters"><label className="search"><Search size={17}/><input placeholder="Search problems" value={search} onChange={e=>setSearch(e.target.value)}/></label><select value={filter} onChange={e=>setFilter(e.target.value)}>{['All','Easy','Medium','Hard'].map(x=><option key={x}>{x}</option>)}</select></div>
  <ProblemList go={go} problems={problems.filter(p=>p.title.toLowerCase().includes(search.toLowerCase())&&(filter==='All'||filter===p.difficulty))}/></>
 }
-export function ProblemView({id,attemptId,data,go,notify,refresh,completed}){
+export function ProblemView({id,attemptId,user,data,go,notify,refresh,completed}){
  const [problem,setProblem]=useState(null),[attempt,setAttempt]=useState(null),[code,setCode]=useState(''),[stdin,setStdin]=useState(''),[tab,setTab]=useState('Output'),[execution,setExecution]=useState(null),[results,setResults]=useState(null),[solution,setSolution]=useState(''),[busy,setBusy]=useState(''),[cursor,setCursor]=useState({line:1,col:1}),[now,setNow]=useState(Date.now());
  const saveTimer=useRef(null),latest=useRef(''),running=useRef(false);
+ const draftKey='py-draft-'+user.id+'-'+id;
  const [expanded,setExpanded]=useState(false);
  useEffect(()=>{let live=true;api('problem',{id}).then(async d=>{
   let a=null;if(attemptId){a=(await api('attempt',{id:attemptId})).attempt;if(a.problem_id!==id)throw Error('Assessment problem does not match')}
   if(!live)return;setProblem(d.problem);setAttempt(a);
-  const initial=localStorage.getItem('py-draft-'+id)??(a?.code||d.draft||'# Write your Python solution here\n');
+  const initial=localStorage.getItem(draftKey)??(a?.code||d.draft||'# Write your Python solution here\n');
   setCode(initial);latest.current=initial
  }).catch(e=>notify(e.message));return()=>{live=false;clearTimeout(saveTimer.current);if(latest.current)api('draft',{id,code:latest.current}).catch(()=>{})}},[id,attemptId]);
  useEffect(()=>{if(!attempt)return;const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[attempt]);
- function change(v){setCode(v);latest.current=v;localStorage.setItem('py-draft-'+id,v);clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>api('draft',{id,code:v}).catch(e=>notify(e.message)),650)}
+ function change(v){setCode(v);latest.current=v;try{localStorage.setItem(draftKey,v)}catch{}clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>api('draft',{id,code:v}).catch(e=>notify(e.message)),650)}
  async function run(input=stdin){if(running.current)return;running.current=true;setBusy('run');setTab('Output');try{const r=await runCode({language:'python',code,stdin:input});setExecution(r)}catch(e){notify(e.message)}finally{running.current=false;setBusy('')}}
  useEffect(()=>{const key=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'&&e.target.closest('.lab-editor')){e.preventDefault();setExecution(null);setTab('Output')}};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)});
  async function submit(){if(running.current)return;running.current=true;setBusy('submit');try{

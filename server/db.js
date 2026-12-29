@@ -4,7 +4,12 @@ let pool;
 export function db(){
  if(process.env.PYLEVELS_LOCAL==='true'&&!process.env.VERCEL)return localDb();
  if(!process.env.DATABASE_URL) throw Object.assign(Error('DATABASE_URL is not configured'),{status:503});
- return pool ||= new Pool({connectionString:process.env.DATABASE_URL,max:3,ssl:process.env.DB_SSL==='false'?false:{rejectUnauthorized:false}});
+ if(pool)return pool;
+ const url=new URL(process.env.DATABASE_URL);
+ // pg's connection-string SSL options can override the explicit TLS settings.
+ for(const key of ['sslmode','sslrootcert','sslcert','sslkey'])url.searchParams.delete(key);
+ return pool=new Pool({connectionString:url.toString(),max:3,
+  ssl:process.env.DB_SSL==='false'?false:{rejectUnauthorized:true,...(process.env.DB_CA_CERT?{ca:process.env.DB_CA_CERT}:{})}});
 }
 let local;
 function localDb(){

@@ -11,16 +11,16 @@ npm ci
 npm run dev
 ```
 
-Without DATABASE_URL, development uses a persistent local PostgreSQL-compatible PGlite database. Local demo accounts are student@local.test, faculty@local.test and admin@local.test, all with password pylevels123. These accounts are never created in production.
+Without DATABASE_URL, development uses a persistent local PostgreSQL-compatible PGlite database. The local student demo is student@local.test with password pylevels123. Existing default staff passwords are rotated on startup. No staff accounts are created automatically.
 
 ## Production on Vercel
 
 1. Create a PostgreSQL database, such as a Supabase project. Obtain its serverless-compatible connection string.
-2. Copy .env.example to .env locally. Set DATABASE_URL and strong, distinct ADMIN_INVITE_CODE and FACULTY_INVITE_CODE values.
+2. Copy .env.example to .env locally. Set DATABASE_URL to the Supabase PostgreSQL connection string. TLS certificate verification is enabled. If your provider requires a custom CA, set DB_CA_CERT.
 3. Run `node --env-file=.env scripts/seed.js` to initialize the database and seed the curriculum. Seeding does not overwrite existing records.
-4. Import this GitHub repository into Vercel. Select Vite, Node.js 22 or newer, and the root directory. Configure DATABASE_URL and both invitation codes in Production environment variables. Keep secrets out of Git.
+4. Import this GitHub repository into Vercel. Select Vite, Node.js 22 or newer, and the root directory. Configure DATABASE_URL in Production environment variables. Keep secrets out of Git.
 5. Deploy and verify registration, level access, Run and Submit, and faculty review. Configure Preview variables against a separate database if using previews.
-6. Register an admin using the invitation code. Staff codes grant access to privileged accounts, so keep them private.
+6. Provision the single administrator using `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your private environment, then run `node --env-file=.env scripts/create-admin.js`. Public registration creates students only. Faculty accounts must be provisioned by a database administrator.
 
 ## Operations
 

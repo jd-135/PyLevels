@@ -31,7 +31,7 @@ export default function App(){
  if(user.role!=='student')nav.push(['admin','Staff workspace',ShieldCheck]);
  const section=path.split('/')[0],active=['level','assessment'].includes(section)?'levels':section==='problem'?'practice':section;
  const title=nav.find(n=>n[0]===active)?.[1]||'Learning levels';
- const common={data,refresh,notify,go,completed};
+ const common={user,data,refresh,notify,go,completed};
  return <div className="app-shell">
   {menu&&<div className="scrim" onClick={()=>setMenu(false)}/>}
   <aside className={'sidebar '+(menu?'open':'')}>
