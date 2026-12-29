@@ -14,7 +14,7 @@ export function LevelView({id,data,go,refresh,notify}){
  const {level:l,problems}=detail;
  const active=data.attempts.find(a=>a.level_id===l.id&&['active','grading','pending'].includes(a.status));
  const used=data.attempts.filter(a=>a.level_id===l.id).length;
- async function start(){setBusy(true);try{await document.documentElement.requestFullscreen?.().catch(()=>{});const {attempt}=await api('assessmentStart',{levelId:l.id});await refresh();go('assessment/'+attempt.id)}catch(e){notify(e.message);await refresh()}finally{setBusy(false)}}
+ async function start(){setBusy(true);try{if(!document.fullscreenElement){if(!document.documentElement.requestFullscreen)throw new Error('This browser does not support fullscreen. Please use a supported browser.');await document.documentElement.requestFullscreen()}const {attempt}=await api('assessmentStart',{levelId:l.id});await refresh();go('assessment/'+attempt.id)}catch(e){notify(e.message||'Fullscreen is required to start the assessment');await refresh()}finally{setBusy(false)}}
  return <>
  <button className="back" onClick={()=>go('levels')}><ArrowLeft size={16}/> Learning levels</button>
  <PageHeading eyebrow={'LEVEL '+String(l.id).padStart(2,'0')} title={l.title} subtitle={l.topics.join(' · ')}/>

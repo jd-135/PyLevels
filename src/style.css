@@ -19,3 +19,17 @@ label:not(.search){display:grid;gap:6px;color:#b7c4d2;font-size:13px;font-weight
 .assessment-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 .assessment-screen .timer{font-size:20px;font-variant-numeric:tabular-nums}
 @keyframes assessment-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.fullscreen-gate{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:#0b1019f7;padding:24px}
+.fullscreen-card{width:min(100%,480px);display:grid;gap:16px;padding:32px;box-shadow:0 24px 80px #0008}
+.fullscreen-card h1{font-size:28px;letter-spacing:-1px}.fullscreen-card p{color:var(--muted);line-height:1.6}
+.fullscreen-card .primary{justify-self:start}
+.page-heading,.auth-form,.lesson,.assessment-box{animation:surface-arrive .32s ease-out both}
+.level-card,.problem-row,.nav-item,.primary,.run-btn{transition:transform .2s ease,border-color .2s ease,background-color .2s ease,box-shadow .2s ease}
+.level-card:not(.locked):hover,.problem-row:hover{transform:translateY(-3px);box-shadow:0 12px 30px #0003}
+.primary:hover:not(:disabled),.run-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 20px #0004}
+.primary:active:not(:disabled),.run-btn:active:not(:disabled){transform:translateY(0)}
+.hero-art{animation:art-float 6s ease-in-out infinite}
+@keyframes surface-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes art-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
