@@ -34,4 +34,19 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS rate_limits (
  bucket text PRIMARY KEY, hits integer NOT NULL, expires_at timestamptz NOT NULL
 );
+-- The application accesses these tables through its server-side PostgreSQL
+-- connection. Do not expose password hashes, sessions or hidden tests via REST.
+DO $$
+DECLARE t text; r text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['users','levels','problems','progress','drafts','attempts','sessions','rate_limits'] LOOP
+  EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t);
+  EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC',t);
+  FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+   IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=r) THEN
+    EXECUTE format('REVOKE ALL ON TABLE public.%I FROM %I',t,r);
+   END IF;
+  END LOOP;
+ END LOOP;
+END $$;
 
