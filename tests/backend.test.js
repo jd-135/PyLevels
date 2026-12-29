@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {levels} from '../server/curriculum.js';
+import {problems} from '../server/problems.js';
+import {challenges} from '../server/challenges.js';
+import {runTestCases,publicResults} from '../server/grading.js';
+test('seed has complete curriculum and reference solutions',()=>{
+ assert.equal(levels.length,6);assert.equal(problems.filter(p=>p.level_id===1).length,10);
+ for(const l of levels){const ps=[...problems,...challenges].filter(p=>p.level_id===l.id);assert.ok(ps.length>=7);for(const p of ps){assert.ok(p.reference_code);assert.ok(p.cases.length>=3);assert.ok(p.statement&&p.constraints&&p.input_format&&p.output_format)}}
+});
+test('grading is sequential, trims trailing whitespace, protects hidden cases',async()=>{
+ let active=0,max=0;
+ const results=await runTestCases('code',[{stdin:'1',stdout:'1'},{stdin:'2',stdout:'2',hidden:true}],async(_,stdin)=>{
+  active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,5));active--;return {success:true,stdout:stdin+'  \n',time:'0.01s',stderr:''}
+ });
+ assert.equal(max,1);assert.ok(results.every(r=>r.passed));assert.equal(publicResults(results)[1].expected,undefined)
+});
+test('full local authentication, progression and review flow',async()=>{
+ process.env.PYLEVELS_LOCAL='true';process.env.PYLEVELS_DATA_DIR='memory';
+ const {db}=await import('../server/db.js');
+ const {default:handler}=await import('../api/app.js');
+ const sql=await readFile(new URL('../server/schema.sql',import.meta.url),'utf8');
+ const database=db();await database.query(sql);
+ try{
+  await database.query("INSERT INTO levels(id,title,topics,reward,prerequisite,assessment,lessons) VALUES (1,'One','[]',150,null,'Programming','[]'),(2,'Two','[]',300,1,'Manual Grading','[]')");
+  await database.query("INSERT INTO problems(id,level_id,title,statement,input_format,output_format,constraints,difficulty,topic,cases,reference_code) VALUES ('p1',1,'One','Task','N','N','1 ≤ N','Easy','Variables',$1,'print(1)'),('p2',2,'Two','Task','N','N','1 ≤ N','Easy','Exceptions',$1,'print(1)')",[JSON.stringify([{stdin:'1',stdout:'1',hidden:false},{stdin:'2',stdout:'2',hidden:true}])]);
+  async function call(action,body={},cookie=''){
+   let status=200,result,headers={};const res={setHeader(k,v){headers[k]=v},status(n){status=n;return this},json(v){result=v}};
+   await handler({method:'POST',headers:{cookie},body:{action,...body}},res);
+   return {status,result,cookie:headers['Set-Cookie']?.split(';')[0]||cookie}
+  }
+  let reg=await call('register',{name:'Student',email:'student@example.test',password:'password123'});
+  assert.equal(reg.status,200);const cookie=reg.cookie;
+  assert.equal((await call('level',{id:2},cookie)).status,403);
+  const start=await call('start',{levelId:1,problemId:'p1'},cookie);assert.equal(start.status,200);
+  const oldFetch=globalThis.fetch;
+  globalThis.fetch=async(_,opts)=>{const b=JSON.parse(opts.body);return {ok:true,json:async()=>({status:{id:3},stdout:b.stdin,time:'0.01'})}};
+  let graded;try{graded=await call('submit',{id:start.result.attempt.id,code:'print(input())'},cookie)}finally{globalThis.fetch=oldFetch}
+  assert.equal(graded.result.passed,true);assert.equal(graded.result.points,150);
+  assert.equal(graded.result.results[1].actual,undefined);
+  assert.equal((await call('level',{id:2},cookie)).status,200);
+  const second=await call('start',{levelId:2,problemId:'p2'},cookie);
+  assert.equal((await call('submit',{id:second.result.attempt.id,code:'print(1)'},cookie)).result.pending,true);
+  assert.equal((await call('adminData',{},cookie)).status,403);
+  process.env.FACULTY_INVITE_CODE='test-invite';
+  const staff=await call('register',{name:'Faculty',email:'faculty@example.test',password:'password123',role:'faculty',invite:'test-invite'});
+  const review=await call('review',{id:second.result.attempt.id,score:80,feedback:'Good'},staff.cookie);
+  assert.equal(review.result.points,300);
+  assert.equal((await call('review',{id:second.result.attempt.id,score:90,feedback:'Again'},staff.cookie)).status,409);
+ }finally{await database.end()}
+});
+
