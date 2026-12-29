@@ -20,7 +20,7 @@ Without DATABASE_URL, development uses a persistent local PostgreSQL-compatible 
 3. Run `node --env-file=.env scripts/seed.js` to initialize the database and seed the curriculum. Seeding does not overwrite existing records.
 4. Import this GitHub repository into Vercel. Select Vite, Node.js 22 or newer, and the root directory. Configure DATABASE_URL in Production environment variables. Keep secrets out of Git.
 5. Deploy and verify registration, level access, Run and Submit, and faculty review. Configure Preview variables against a separate database if using previews.
-6. Provision the single administrator using `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your private environment, then run `node --env-file=.env scripts/create-admin.js`. Public registration creates students only. Faculty accounts must be provisioned by a database administrator.
+6. Provision up to two administrators using `ADMIN_EMAILS` (comma-separated) and `ADMIN_PASSWORD` in your private environment, then run `node --env-file=.env scripts/create-admin.js`. Existing matching accounts are promoted and their sessions revoked. Public registration creates students only. Faculty accounts must be provisioned by a database administrator.
 
 ## Operations
 
