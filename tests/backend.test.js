@@ -54,6 +54,24 @@ test('grading uses the configured Judge0 Python language ID',async()=>{
   else process.env.JUDGE0_LANGUAGE_ID=previous;
  }
 });
+test('grading polls asynchronous Judge0 submissions until completed',async()=>{
+ const original=globalThis.fetch;
+ let polls=0,polledUrl='';
+ globalThis.fetch=async(url,options)=>{
+  if(options.method==='POST')return {ok:true,json:async()=>({token:'test-token'})};
+  polledUrl=String(url);
+  polls++;
+  return {ok:true,json:async()=>polls===1?{status:{id:2}}:{status:{id:3,description:'Accepted'},stdout:'ok\n'}};
+ };
+ try{
+  const result=await executePython('print("ok")','');
+  assert.equal(result.success,true);
+  assert.equal(result.stdout,'ok\n');
+  assert.equal(polls,2);
+  assert.match(polledUrl,/\/submissions\/test-token\?/);
+  assert.doesNotMatch(polledUrl,/wait=/);
+ }finally{globalThis.fetch=original}
+});
 test('full local authentication, progression and review flow',async()=>{
  process.env.PYLEVELS_LOCAL='true';process.env.PYLEVELS_DATA_DIR='memory';
  const {db}=await import('../server/db.js');
