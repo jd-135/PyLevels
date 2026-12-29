@@ -28,7 +28,10 @@ export async function executePython(code,stdin){
   Promise.resolve(compile({method:'POST',body:{language:'python',code,stdin}},res)).catch(reject)
  })}catch(e){
   try{return await runAvailableWandbox(code,stdin)}
-  catch{throw Object.assign(Error('Execution providers are unavailable. Please retry.'),{status:503})}
+  catch(fallbackError){
+   console.warn('Wandbox fallback unavailable:',fallbackError?.message||'unknown error');
+   throw Object.assign(Error('Execution providers are unavailable. Please retry.'),{status:503})
+  }
  }
 }
 export async function runTestCases(code,testCases,execute=executePython){
