@@ -93,5 +93,17 @@ test('assessment selects two private questions and isolates student access',asyn
   status=200;
   await handler({method:'POST',headers:{cookie:studentSession.value},body:{action:'assessmentQueue'}},res);
   assert.equal(status,403);
+  const outageUser={id:randomUUID()};
+  await d.query("INSERT INTO users(id,email,name,password_hash,role) VALUES($1,$2,'Student','hash','student')",[outageUser.id,outageUser.id+'@example.com']);
+  const outage=await startAssessment(outageUser,1);
+  const outageView=await getAssessment(outageUser,outage.id);
+  for(const question of outageView.questions)await saveAssessmentAnswer(outageUser,outage.id,question.id,'print(1)');
+  const fetchBefore=globalThis.fetch;
+  globalThis.fetch=async()=>({ok:false,status:500});
+  try{await assert.rejects(submitAssessment(outageUser,outage.id),/unavailable/i)}finally{globalThis.fetch=fetchBefore}
+  const restored=await getAssessment(outageUser,outage.id);
+  assert.equal(restored.attempt.status,'active');
+  assert.equal(restored.questions.length,2);
+  assert.ok(new Date(restored.attempt.started_at)>=new Date(outageView.attempt.started_at));
  }finally{await d.end()}
 });

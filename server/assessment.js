@@ -77,7 +77,8 @@ export async function submitAssessment(user,id){
   });
   return {...outcome,results}
  }catch(e){
-  await db().query("UPDATE assessment_attempts SET status='active',submitted_at=NULL WHERE id=$1 AND status='grading'",[id]);
+  // Time spent waiting for an unavailable provider must not consume the student's assessment time.
+  await db().query("UPDATE assessment_attempts SET started_at=started_at+(now()-submitted_at),status='active',submitted_at=NULL WHERE id=$1 AND status='grading'",[id]);
   throw e
  }
 }
