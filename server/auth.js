@@ -28,13 +28,9 @@ export async function requireUser(req,roles){
  if(roles&&!roles.includes(u.role))fail(403,'Access denied');return u
 }
 export async function register(body,res){
- const {name,email,password,role='student',invite}=body;
+ const {name,email,password,role='student'}=body;
  if(typeof name!=='string'||!name.trim()||name.length>80||typeof email!=='string'||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<8||password.length>128)fail(400,'Provide a name, valid email and password of 8–128 characters');
- if(!['student','faculty','admin'].includes(role))fail(400,'Invalid role');
- if(role!=='student'){
-  const secret=role==='admin'?process.env.ADMIN_INVITE_CODE:process.env.FACULTY_INVITE_CODE;
-  if(!secret||typeof invite!=='string'||digest(invite)!==digest(secret))fail(403,'A valid staff invitation is required')
- }
+ if(role!=='student')fail(403,'Public registration is for students only');
  const id=randomUUID(),hash=await hashPassword(password);
  try{await db().query('INSERT INTO users(id,name,email,password_hash,role) VALUES($1,$2,$3,$4,$5)',[id,name.trim(),email.trim().toLowerCase(),hash,role])}
  catch(e){if(e.code==='23505')fail(409,'Email already registered');throw e}

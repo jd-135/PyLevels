@@ -99,14 +99,13 @@ function Dashboard({data,go}){
 }
 function Board({rows}){return <div className="panel board">{rows.map((r,i)=><div className="board-row" key={i}><span className="rank">#{i+1}</span><span className="avatar small">{r.name[0]}</span><b>{r.name}</b><span className="board-points">{r.points} pts</span></div>)}{!rows.length&&<p>No student rankings yet.</p>}</div>}
 function Auth({onLogin,notify,toast}){
- const [register,setRegister]=useState(false),[role,setRole]=useState('student'),[busy,setBusy]=useState(false);
- async function submit(e){e.preventDefault();setBusy(true);const f=Object.fromEntries(new FormData(e.currentTarget));try{const r=await api(register?'register':'login',{...f,role});onLogin(r.user)}catch(e){notify(e.message)}finally{setBusy(false)}}
+ const [register,setRegister]=useState(false),[busy,setBusy]=useState(false);
+ async function submit(e){e.preventDefault();setBusy(true);const f=Object.fromEntries(new FormData(e.currentTarget));try{const r=await api(register?'register':'login',{...f,role:'student'});onLogin(r.user)}catch(e){notify(e.message)}finally{setBusy(false)}}
  return <div className="auth-page"><div className="auth-brand"><span className="brand-icon"><Code2 size={25}/></span> PyLevels</div>
  <div className="auth-layout"><section className="auth-intro"><div className="hero-tag"><span/> PYTHON LEARNING</div><h1>Build skills.<br/>Level up.</h1><p>Learn Python through your college syllabus, practice real problems, and track every milestone.</p><Illustration/></section>
  <form className="panel auth-form" onSubmit={submit}><div className="eyebrow">YOUR WORKSPACE</div><h2>{register?'Create an account':'Welcome back'}</h2><p>{register?'Register to begin your learning path.':'Sign in to continue your learning journey.'}</p>
  {register&&<label>Full name<input name="name" required maxLength={80}/></label>}
  <label>Email<input type="email" name="email" required/></label><label>Password<input type="password" name="password" required minLength={register?8:1}/></label>
- {register&&<><label>Role<select value={role} onChange={e=>setRole(e.target.value)}><option value="student">Student</option><option value="faculty">Faculty</option><option value="admin">Admin</option></select></label>{role!=='student'&&<label>Staff invitation code<input name="invite" type="password" required/></label>}</>}
  <button className="primary" disabled={busy}>{busy?'Please wait…':register?'Register':'Sign in'} <ArrowRight size={16}/></button>
  <button type="button" className="text-button" onClick={()=>setRegister(!register)}>{register?'Already registered? Sign in':'New to PyLevels? Create an account'}</button></form></div>
  {toast&&<div className="toast">{toast}</div>}</div>

@@ -8,3 +8,6 @@ compiler-upstream/
 .vercel/
 *.log
 
+
+.vercel
+.env*

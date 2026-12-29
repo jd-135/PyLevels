@@ -4,8 +4,18 @@ if(!process.env.DATABASE_URL){
  process.env.PYLEVELS_LOCAL='true';
  execFileSync(process.execPath,['scripts/seed.js'],{stdio:'inherit',env:process.env});
  const {db}=await import('../server/db.js');
- const {hashPassword}=await import('../server/auth.js');
- for(const [email,name,role] of [['student@local.test','Alex Morgan','student'],['faculty@local.test','Local Faculty','faculty'],['admin@local.test','Local Admin','admin']]){
+ const {hashPassword,verifyPassword}=await import('../server/auth.js');
+ const {randomBytes}=await import('node:crypto');
+ for(const email of ['admin@local.test','faculty@local.test']){
+  const {rows:[u]}=await db().query('SELECT id,password_hash,role FROM users WHERE email=$1',[email]);
+  if(u&&await verifyPassword('pylevels123',u.password_hash)){
+   const password=randomBytes(24).toString('base64url');
+   await db().query('UPDATE users SET password_hash=$2 WHERE id=$1',[u.id,await hashPassword(password)]);
+   await db().query('DELETE FROM sessions WHERE user_id=$1',[u.id]);
+   if(u.role==='admin')console.log('Local admin: '+email+' | New password: '+password);
+  }
+ }
+ for(const [email,name,role] of [['student@local.test','Alex Morgan','student']]){
   await db().query('INSERT INTO users(id,email,name,role,password_hash) VALUES($1,$2,$3,$4,$5) ON CONFLICT(email) DO NOTHING',[randomUUID(),email,name,role,await hashPassword('pylevels123')])
  }
  await db().end();
