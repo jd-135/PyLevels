@@ -13,7 +13,7 @@ async function runAvailableWandbox(code,stdin){
  }
  const started=Date.now();
  const response=await fetch('https://wandbox.org/api/compile.json',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),body:JSON.stringify({compiler:wandboxCompiler,code,stdin:stdin||''})});
- if(!response.ok){wandboxCompiler=undefined;throw Error('Wandbox unavailable')}
+ if(!response.ok){wandboxCompiler=undefined;throw Error('Wandbox HTTP '+response.status)}
  const data=await response.json();
  const exitCode=Number.parseInt(data.status??'0',10);
  const compileOutput=data.compiler_error||data.compiler_message||'';
