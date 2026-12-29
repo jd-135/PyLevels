@@ -18,9 +18,14 @@ test('grading is sequential, trims trailing whitespace, protects hidden cases',a
 });
 test('grading uses an available Python 3.12 runtime if upstream providers fail',async()=>{
  const original=globalThis.fetch;
+ let attempts=0;
  globalThis.fetch=async(url,options)=>{
   if(String(url).includes('/list.json'))return {ok:true,json:async()=>[{name:'cpython-3.12.7'},{name:'cpython-3.12.16'},{name:'cpython-3.13.1'}]};
-  if(String(url).includes('wandbox')&&JSON.parse(options.body).compiler==='cpython-3.12.16')return {ok:true,json:async()=>({status:'0',program_output:'42\n'})};
+  if(String(url).includes('wandbox')&&JSON.parse(options.body).compiler==='cpython-3.12.16'){
+   attempts++;
+   if(attempts===1)return {ok:false,status:429,headers:{get:()=>null}};
+   return {ok:true,status:200,json:async()=>({status:'0',program_output:'42\n'})}
+  }
   return {ok:false,status:500};
  };
  try{
@@ -28,6 +33,7 @@ test('grading uses an available Python 3.12 runtime if upstream providers fail',
   assert.equal(result.success,true);
   assert.equal(result.stdout,'42\n');
   assert.match(result.provider,/cpython-3\.12\.16/);
+  assert.equal(attempts,2);
  }finally{globalThis.fetch=original}
 });
 test('full local authentication, progression and review flow',async()=>{
