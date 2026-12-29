@@ -1,4 +1,5 @@
 .private-assessment-bank.json
+.private-upgrade*
 .pylevels-db/
 compiler-upstream/
 node_modules/

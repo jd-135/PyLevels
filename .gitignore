@@ -1,5 +1,6 @@
 node_modules/
 .private-assessment-bank.json
+.private-upgrade*
 .next/
 *.tsbuildinfo
 dist/
