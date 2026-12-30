@@ -3,6 +3,7 @@ import {db,fail,transaction} from './db.js';
 import {checkLevel} from './data.js';
 import {runTestCases,publicResults} from './grading.js';
 import {isPassingScore} from './assessmentPolicy.js';
+import {hintForLevel} from './hints.js';
 
 export async function startAssessment(user,levelId){
  return transaction(async c=>{
@@ -28,11 +29,22 @@ export async function startAssessment(user,levelId){
 }
 export async function getAssessment(user,id){
  await db().query("UPDATE assessment_attempts SET status='expired' WHERE id=$1 AND user_id=$2 AND status='active' AND started_at+interval '60 minutes'<now()",[id,user.id]);
- const {rows:[attempt]}=await db().query("SELECT id,level_id,status,started_at,score,feedback FROM assessment_attempts WHERE id=$1 AND user_id=$2",[id,user.id]);
+ const {rows:[attempt]}=await db().query("SELECT id,level_id,status,started_at,score,feedback,hint_question_id FROM assessment_attempts WHERE id=$1 AND user_id=$2",[id,user.id]);
  if(!attempt)fail(404,'Assessment not found');
  if(attempt.status!=='active')return {attempt,questions:[]};
  const {rows}=await db().query('SELECT question_snapshot,position,code FROM assessment_answers WHERE attempt_id=$1 ORDER BY position',[id]);
- return {attempt:{...attempt,minutes:60},questions:rows.map(({question_snapshot:q,position,code})=>({id:q.id,title:q.title,statement:q.statement,input_format:q.input_format,output_format:q.output_format,constraints:q.constraints,difficulty:q.difficulty,topic:q.topic,position,code,cases:q.cases.filter(c=>!c.hidden)}))}
+ return {attempt:{...attempt,minutes:60},hint:attempt.hint_question_id?hintForLevel(attempt.level_id):null,questions:rows.map(({question_snapshot:q,position,code})=>({id:q.id,title:q.title,statement:q.statement,input_format:q.input_format,output_format:q.output_format,constraints:q.constraints,difficulty:q.difficulty,topic:q.topic,position,code,cases:q.cases.filter(c=>!c.hidden)}))}
+}
+export async function revealAssessmentHint(user,id,questionId){
+ return transaction(async c=>{
+  const {rows:[a]}=await c.query("SELECT level_id,hint_question_id FROM assessment_attempts WHERE id=$1 AND user_id=$2 AND status='active' AND started_at+interval '60 minutes'>=now() FOR UPDATE",[id,user.id]);
+  if(!a)fail(409,'Assessment is unavailable or expired');
+  const {rows:[q]}=await c.query('SELECT question_id FROM assessment_answers WHERE attempt_id=$1 AND question_id=$2',[id,questionId]);
+  if(!q)fail(404,'Assessment question not found');
+  if(a.hint_question_id&&a.hint_question_id!==questionId)fail(409,'Your one hint has already been used on the other question');
+  if(!a.hint_question_id)await c.query('UPDATE assessment_attempts SET hint_question_id=$2 WHERE id=$1',[id,questionId]);
+  return {hint:hintForLevel(a.level_id),questionId}
+ })
 }
 export async function saveAssessmentAnswer(user,id,questionId,code){
  if(typeof code!=='string'||code.length>100000)fail(400,'Draft too large');

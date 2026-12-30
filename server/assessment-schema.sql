@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS assessment_attempts (
  feedback text,
  reviewer_id uuid REFERENCES users(id)
 );
+ALTER TABLE assessment_attempts ADD COLUMN IF NOT EXISTS hint_question_id uuid REFERENCES assessment_questions(id);
 CREATE TABLE IF NOT EXISTS assessment_answers (
  attempt_id uuid NOT NULL REFERENCES assessment_attempts(id),
  question_id uuid NOT NULL REFERENCES assessment_questions(id),

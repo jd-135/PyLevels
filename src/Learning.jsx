@@ -42,6 +42,7 @@ export function ProblemView({id,attemptId,user,data,go,notify,refresh,completed}
  const saveTimer=useRef(null),latest=useRef(''),running=useRef(false);
  const draftKey='py-draft-'+user.id+'-'+id;
  const [expanded,setExpanded]=useState(false);
+ const [hint,setHint]=useState('');
  useEffect(()=>{let live=true;api('problem',{id}).then(async d=>{
   let a=null;if(attemptId){a=(await api('attempt',{id:attemptId})).attempt;if(a.problem_id!==id)throw Error('Assessment problem does not match')}
   if(!live)return;setProblem(d.problem);setAttempt(a);
@@ -57,6 +58,7 @@ export function ProblemView({id,attemptId,user,data,go,notify,refresh,completed}
   else{const r=await api('practice',{id,code});setResults(r.results);setSolution(r.solution||'');setTab('Results');notify(r.results.every(x=>x.passed)?'All test cases passed':'Some test cases failed')}
  }catch(e){notify(e.message)}finally{running.current=false;setBusy('')}}
  async function showSolution(){try{setSolution((await api('solution',{id})).solution);setTab('Solution')}catch(e){notify(e.message)}}
+ async function showHint(){try{setHint((await api('practiceHint',{id})).hint)}catch(e){notify(e.message)}}
  if(!problem)return <div className="empty">Loading problem…</div>;
  const remaining=attempt?Math.max(0,Math.ceil((new Date(attempt.started_at).getTime()+attempt.minutes*60000-now)/1000)):0;
  const level=data.levels.find(l=>l.id===problem.level_id);
@@ -68,7 +70,7 @@ export function ProblemView({id,attemptId,user,data,go,notify,refresh,completed}
  <span className={'difficulty '+problem.difficulty.toLowerCase()}>{problem.difficulty}</span><p>{problem.statement}</p>
  {[['Input format',problem.input_format],['Output format',problem.output_format],['Constraints',problem.constraints]].map(([h,t])=><div key={h}><h3>{h}</h3><p>{t}</p></div>)}
  <h3>Sample cases</h3>{problem.cases.map((c,i)=><div className="sample" key={i}><b>Sample {i+1}</b><small>Input</small><pre>{c.stdin}</pre><small>Output</small><pre>{c.stdout}</pre></div>)}
- <p className="muted">{problem.hidden_count} hidden test cases</p>
+ <p className="muted">{problem.hidden_count} hidden test cases</p>{hint?<div className="sample"><b>Hint</b><p>{hint}</p></div>:<button className="run-btn" onClick={showHint}>Show hint</button>}
  </section>
  <section className="lab-editor panel">
  <div className="editor-toolbar"><span><Terminal size={17}/> Python editor</span><div>{attempt&&<span className="timer"><Clock size={14}/> {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</span>}

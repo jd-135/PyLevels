@@ -4,7 +4,8 @@ import {overview,checkLevel,getProblem,safeProblem,startAttempt,finishAttempt} f
 import {runTestCases,publicResults} from '../server/grading.js';
 import {rateLimit} from '../server/rateLimit.js';
 import {isPassingScore} from '../server/assessmentPolicy.js';
-import {startAssessment,getAssessment,saveAssessmentAnswer,submitAssessment} from '../server/assessment.js';
+import {startAssessment,getAssessment,saveAssessmentAnswer,submitAssessment,revealAssessmentHint} from '../server/assessment.js';
+import {hintForLevel} from '../server/hints.js';
 const codeValue=v=>{if(typeof v!=='string'||!v.trim()||v.length>100000)fail(400,'Provide code under 100,000 characters');return v};
 export default async function handler(req,res){
  try{
@@ -28,6 +29,11 @@ export default async function handler(req,res){
    switch(b.action){
     case 'assessmentStart':result={attempt:await startAssessment(u,b.levelId)};break;
     case 'assessmentGet':result=await getAssessment(u,b.id);break;
+    case 'assessmentHint':result=await revealAssessmentHint(u,b.id,b.questionId);break;
+    case 'practiceHint':{
+     const p=await getProblem(u.id,b.id);
+     result={hint:hintForLevel(p.level_id)};break
+    }
     case 'assessmentDraft':await saveAssessmentAnswer(u,b.id,b.questionId,b.code);result={ok:true};break;
     case 'assessmentSubmit':result=await submitAssessment(u,b.id);break;
     case 'assessmentBank':{

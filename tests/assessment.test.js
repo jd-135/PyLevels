@@ -15,7 +15,7 @@ test('assessment selects two private questions and isolates student access',asyn
  process.env.PYLEVELS_LOCAL='true';
  process.env.PYLEVELS_DATA_DIR='memory';
  const {db}=await import('../server/db.js');
- const {startAssessment,getAssessment,saveAssessmentAnswer,submitAssessment}=await import('../server/assessment.js');
+ const {startAssessment,getAssessment,saveAssessmentAnswer,submitAssessment,revealAssessmentHint}=await import('../server/assessment.js');
  const d=db();
  try{
   await d.query(await readFile(new URL('../server/schema.sql',import.meta.url),'utf8'));
@@ -33,6 +33,12 @@ test('assessment selects two private questions and isolates student access',asyn
   assert.equal(view.questions.length,2);
   assert.notEqual(view.questions[0].id,view.questions[1].id);
   assert.equal(view.questions[0].cases.length,1);
+  const hint=await revealAssessmentHint(user,started.id,view.questions[0].id);
+  assert.ok(hint.hint);
+  assert.equal((await getAssessment(user,started.id)).attempt.hint_question_id,view.questions[0].id);
+  assert.equal((await revealAssessmentHint(user,started.id,view.questions[0].id)).hint,hint.hint);
+  await assert.rejects(revealAssessmentHint(user,started.id,view.questions[1].id),/already been used/);
+  await assert.rejects(revealAssessmentHint(other,started.id,view.questions[0].id),/unavailable/);
   await d.query("UPDATE assessment_questions SET statement='Changed after start' WHERE id=$1",[view.questions[0].id]);
   assert.equal((await getAssessment(user,started.id)).questions[0].statement,'Statement');
   await assert.rejects(getAssessment(other,started.id),/not found/);

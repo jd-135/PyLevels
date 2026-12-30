@@ -8,12 +8,7 @@ import {
   Minimize2,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
-  Lightbulb,
-  X,
-  Loader2
 } from 'lucide-react';
-import { analyzeError, analyzeErrorAsync } from '../services/aiDebugger';
 
 export function TerminalPanel({
   executionResult,
@@ -21,17 +16,11 @@ export function TerminalPanel({
   onRunCodeWithInput,
   onClearOutput,
   isExpanded,
-  onToggleExpand,
-  selectedLanguage,
-  code,
-  onApplyFix,
-  geminiApiKey = ''
+  onToggleExpand
 }) {
   const [copied, setCopied] = useState(false);
   const [currentInput, setCurrentInput] = useState('');
   const [submittedInput, setSubmittedInput] = useState('');
-  const [aiAnalysis, setAiAnalysis] = useState(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const terminalInputRef = useRef(null);
   const consoleContainerRef = useRef(null);
 
@@ -89,32 +78,6 @@ export function TerminalPanel({
       if (onRunCodeWithInput) {
         onRunCodeWithInput(val + '\n');
       }
-    }
-  };
-
-  // Trigger AI error diagnostics
-  const handleRunAiDiagnostics = async () => {
-    if (isAnalyzing) return;
-    setIsAnalyzing(true);
-    try {
-      const rawError = executionResult?.compileOutput || executionResult?.stderr || executionResult?.statusText || '';
-      const analysis = await analyzeErrorAsync({
-        language: selectedLanguage?.id || 'python',
-        errorText: rawError,
-        code: code || '',
-        apiKey: geminiApiKey || ''
-      });
-      setAiAnalysis(analysis);
-    } catch {
-      const rawError = executionResult?.compileOutput || executionResult?.stderr || executionResult?.statusText || '';
-      const analysis = analyzeError({
-        language: selectedLanguage?.id || 'python',
-        errorText: rawError,
-        code: code || ''
-      });
-      setAiAnalysis(analysis);
-    } finally {
-      setIsAnalyzing(false);
     }
   };
 
@@ -195,7 +158,6 @@ export function TerminalPanel({
               e.stopPropagation();
               setSubmittedInput('');
               setCurrentInput('');
-              setAiAnalysis(null);
               onClearOutput();
             }}
             title="Clear output"
@@ -256,171 +218,7 @@ export function TerminalPanel({
                   </div>
                 )}
 
-                {/* AI Error Explainer & Debugger Trigger */}
-                <div className="mt-3 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleRunAiDiagnostics}
-                    disabled={isAnalyzing}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#58a6ff]/15 hover:bg-[#58a6ff]/25 text-[#e6edf3] border border-[#58a6ff]/40 text-xs font-semibold shadow-md transition-all active:scale-95 group disabled:opacity-50"
-                    style={{ borderColor: 'var(--accent-primary)', color: 'var(--text-primary)' }}
-                  >
-                    {isAnalyzing ? (
-                      <Loader2 size={14} className="text-[#58a6ff] animate-spin" style={{ color: 'var(--accent-primary)' }} />
-                    ) : (
-                      <Sparkles size={14} className="text-[#58a6ff] group-hover:rotate-12 transition-transform" style={{ color: 'var(--accent-primary)' }} />
-                    )}
-                    <span>{isAnalyzing ? 'Analyzing Issue...' : 'Explain & Fix with AI'}</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#3fb950]/15 text-[#3fb950] font-mono border border-[#3fb950]/30 font-medium">
-                      GPT-4o Live AI
-                    </span>
-                  </button>
-                </div>
 
-                {/* AI Debugger Assistant Card (Silky Slide Entrance) */}
-                {aiAnalysis && (
-                  <div 
-                    className="mt-3 bg-[#161b22] border border-[#58a6ff]/40 rounded-xl p-3.5 space-y-3 shadow-2xl anim-slide-up font-sans"
-                    style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
-                  >
-                    <div 
-                      className="flex items-center justify-between border-b border-[#30363d] pb-2 text-xs"
-                      style={{ borderColor: 'var(--border-color)' }}
-                    >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Sparkles size={15} className="text-[#58a6ff]" style={{ color: 'var(--accent-primary)' }} />
-                        <span className="font-bold text-[#e6edf3]">AI Debugger Assistant</span>
-                        {aiAnalysis.issues && aiAnalysis.issues.length > 1 ? (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
-                            {aiAnalysis.issues.length} Issues Detected
-                          </span>
-                        ) : aiAnalysis.line ? (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f85149]/15 text-[#f85149] border border-[#f85149]/30 font-semibold">
-                            Line {aiAnalysis.line}
-                          </span>
-                        ) : null}
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#3fb950]/15 text-[#3fb950] border border-[#3fb950]/30">
-                          {aiAnalysis.isAI || aiAnalysis.isGenerative ? 'Live Neural AI' : 'Expert Engine'}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setAiAnalysis(null)}
-                        className="text-[#8b949e] hover:text-[#e6edf3] p-0.5 rounded transition-colors"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-
-                    <div className="space-y-2.5 text-xs">
-                      {/* Summary Banner if multiple issues */}
-                      {aiAnalysis.summary && (
-                        <div 
-                          className="text-[#e6edf3] text-xs leading-relaxed bg-[#0f1117]/80 p-2.5 rounded-lg border border-[#30363d] font-medium"
-                          style={{ backgroundColor: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
-                        >
-                          {aiAnalysis.summary}
-                        </div>
-                      )}
-
-                      {/* Multiple Issues Breakdown */}
-                      {aiAnalysis.issues && aiAnalysis.issues.length > 1 ? (
-                        <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
-                          {aiAnalysis.issues.map((iss, idx) => (
-                            <div 
-                              key={iss.id || idx}
-                              className="p-2.5 rounded-lg bg-[#0f1117]/60 border border-[#30363d] space-y-1.5 text-xs"
-                              style={{ borderColor: 'var(--border-color)' }}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-semibold text-[#f85149] text-[11px]">{iss.type}</span>
-                                {iss.line && (
-                                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#f85149]/15 text-[#f85149] border border-[#f85149]/30">
-                                    Line {iss.line}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[#e6edf3] leading-relaxed text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                {iss.explanation}
-                              </div>
-                              {iss.originalLine && iss.suggestedLine && (
-                                <div className="font-mono text-[10px] rounded overflow-hidden border border-[#30363d]">
-                                  <div className="bg-[#f85149]/10 text-[#f85149] px-2 py-1 flex items-center gap-1.5">
-                                    <span className="select-none font-bold text-[#f85149]/70">-</span>
-                                    <span className="truncate">{iss.originalLine}</span>
-                                  </div>
-                                  <div className="bg-[#3fb950]/10 text-[#3fb950] px-2 py-1 flex items-center gap-1.5">
-                                    <span className="select-none font-bold text-[#3fb950]/70">+</span>
-                                    <span className="truncate">{iss.suggestedLine}</span>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        /* Single Issue Layout */
-                        <>
-                          <div>
-                            <div className="text-[11px] font-semibold text-[#f85149] mb-0.5">{aiAnalysis.type}</div>
-                            <div className="text-[#e6edf3] leading-relaxed" style={{ color: 'var(--text-primary)' }}>{aiAnalysis.explanation}</div>
-                          </div>
-
-                          {aiAnalysis.cause && (
-                            <div 
-                              className="text-[#8b949e] text-[11px] leading-relaxed bg-[#0f1117]/80 p-2.5 rounded-lg border border-[#30363d]"
-                              style={{ backgroundColor: 'var(--bg-primary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
-                            >
-                              <span className="text-[#e6edf3] font-semibold" style={{ color: 'var(--text-primary)' }}>Why this happened: </span>
-                              {aiAnalysis.cause}
-                            </div>
-                          )}
-
-                          {aiAnalysis.originalLine && aiAnalysis.suggestedLine && (
-                            <div 
-                              className="font-mono text-[11px] rounded-lg overflow-hidden border border-[#30363d]"
-                              style={{ borderColor: 'var(--border-color)' }}
-                            >
-                              <div className="bg-[#f85149]/10 text-[#f85149] px-2.5 py-1.5 flex items-center gap-2 border-b border-[#f85149]/20">
-                                <span className="select-none text-[#f85149]/60 font-bold">-</span>
-                                <span className="truncate">{aiAnalysis.originalLine}</span>
-                              </div>
-                              <div className="bg-[#3fb950]/10 text-[#3fb950] px-2.5 py-1.5 flex items-center gap-2">
-                                <span className="select-none text-[#3fb950]/60 font-bold">+</span>
-                                <span className="truncate">{aiAnalysis.suggestedLine}</span>
-                              </div>
-                            </div>
-                          )}
-                        </>
-                      )}
-
-                      {/* Action buttons & tip */}
-                      <div className="flex items-center justify-between pt-1">
-                        {aiAnalysis.tip && (
-                          <div className="flex items-center gap-1.5 text-[10px] text-[#8b949e] truncate pr-2" style={{ color: 'var(--text-secondary)' }}>
-                            <Lightbulb size={13} className="text-amber-400 shrink-0" />
-                            <span className="truncate">{aiAnalysis.tip}</span>
-                          </div>
-                        )}
-
-                        {aiAnalysis.fixCode && onApplyFix && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onApplyFix(aiAnalysis.fixCode);
-                              setAiAnalysis(null);
-                            }}
-                            className="px-3.5 py-1.5 rounded-lg bg-[#3fb950] hover:bg-[#2ea043] text-[#0f1117] font-semibold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0 ml-auto transition-all"
-                          >
-                            <Check size={13} />
-                            <span>{aiAnalysis.issues && aiAnalysis.issues.length > 1 ? 'Apply All Fixes in 1-Click' : 'Apply Fix to Code'}</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>

@@ -24,11 +24,13 @@ export interface AssessmentAttempt {
  started_at: string;
  score: number | null;
  feedback: string | null;
+ hint_question_id: string | null;
 }
 
 export interface AssessmentView {
  attempt: AssessmentAttempt;
  questions: AssessmentQuestion[];
+ hint?: string | null;
 }
 
 export interface AssessmentProps {
