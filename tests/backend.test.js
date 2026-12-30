@@ -4,7 +4,20 @@ import {readFile} from 'node:fs/promises';
 import {levels} from '../server/curriculum.js';
 import {problems} from '../server/problems.js';
 import {challenges} from '../server/challenges.js';
-import {runTestCases,publicResults,executePython} from '../server/grading.js';
+import {runTestCases,publicResults,executePython,executeInVercelSandbox} from '../server/grading.js';
+test('Vercel runner isolates execution and stops the sandbox',async()=>{
+ let options,files,stopped=false;
+ const sandbox={writeFiles:async f=>{files=f},runCommand:async()=>({exitCode:0,stdout:async()=>JSON.stringify({exitCode:0,timedOut:false,stdout:'42\n',stderr:''})}),stop:async()=>{stopped=true}};
+ const result=await executeInVercelSandbox('print(42)','',async o=>{options=o;return sandbox});
+ assert.equal(options.networkPolicy,'deny-all');assert.equal(options.persistent,false);
+ assert.ok(files.some(f=>f.path==='/tmp/pylevels-student.py'));assert.equal(result.stdout,'42\n');assert.equal(result.success,true);assert.equal(stopped,true);
+});
+test('Vercel runner stops the sandbox when execution fails',async()=>{
+ let stopped=false;
+ const sandbox={writeFiles:async()=>{},runCommand:async()=>{throw Error('unavailable')},stop:async()=>{stopped=true}};
+ await assert.rejects(executeInVercelSandbox('','',async()=>sandbox),{status:503});
+ assert.equal(stopped,true);
+});
 test('seed has complete curriculum and reference solutions',()=>{
  assert.equal(levels.length,6);assert.equal(problems.filter(p=>p.level_id===1).length,10);
  for(const l of levels){const ps=[...problems,...challenges].filter(p=>p.level_id===l.id);assert.ok(ps.length>=7);for(const p of ps){assert.ok(p.reference_code);assert.ok(p.cases.length>=3);assert.ok(p.statement&&p.constraints&&p.input_format&&p.output_format)}}

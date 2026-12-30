@@ -1,4 +1,40 @@
 export const trimTrailing=s=>String(s??'').replace(/\r\n/g,'\n').split('\n').map(l=>l.replace(/[\t ]+$/g,'')).join('\n').trimEnd();
+// Each invocation gets its own isolated VM so student code cannot inspect later test cases.
+export async function executeInVercelSandbox(code,stdin,createSandbox){
+ const create=createSandbox||((options)=>import('@vercel/sandbox').then(({Sandbox})=>Sandbox.create(options)));
+ let sandbox;
+ const started=Date.now();
+ try{
+  sandbox=await create({resources:{vcpus:1},timeout:20000,persistent:false,networkPolicy:'deny-all'});
+  await sandbox.writeFiles([
+   {path:'/tmp/pylevels-student.py',content:Buffer.from(code)},
+   {path:'/tmp/pylevels-input.txt',content:Buffer.from(stdin||'')},
+   {path:'/tmp/pylevels-runner.py',content:Buffer.from(SANDBOX_RUNNER)}
+  ]);
+  const result=await sandbox.runCommand('python3',['-I','/tmp/pylevels-runner.py']);
+  if(result.exitCode!==0)throw Error('Sandbox runner failed');
+  const data=JSON.parse(await result.stdout());
+  const success=data.exitCode===0&&!data.timedOut;
+  return {success,statusType:data.timedOut?'time_limit':success?'success':'runtime_error',statusText:data.timedOut?'Time limit exceeded':success?'Success':'Runtime error',stdout:data.stdout,stderr:data.stderr,compileOutput:'',time:((Date.now()-started)/1000).toFixed(3)+'s',exitCode:data.exitCode,provider:'Vercel Sandbox'};
+ }catch(error){
+  console.warn('Sandbox execution unavailable:',error?.message||'unknown error');
+  throw Object.assign(Error('Execution service is unavailable. Please retry.'),{status:503});
+ }finally{if(sandbox)await sandbox.stop().catch(()=>{});}
+}
+const SANDBOX_RUNNER=`import json, os, resource, subprocess, tempfile
+def limits():
+    resource.setrlimit(resource.RLIMIT_FSIZE, (131072, 131072))
+    resource.setrlimit(resource.RLIMIT_CPU, (4, 4))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+with open('/tmp/pylevels-input.txt', 'rb') as source, tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+    try:
+        p = subprocess.run(['python3', '-I', '/tmp/pylevels-student.py'], stdin=source, stdout=out, stderr=err, timeout=5, preexec_fn=limits, start_new_session=True)
+        code, timed_out = p.returncode, False
+    except subprocess.TimeoutExpired:
+        code, timed_out = 124, True
+    out.seek(0); err.seek(0)
+    print(json.dumps({'exitCode': code, 'timedOut': timed_out, 'stdout': out.read(65536).decode('utf-8', 'replace'), 'stderr': err.read(65536).decode('utf-8', 'replace')}))
+`;
 let wandboxCompiler;
 async function runAvailableWandbox(code,stdin){
  if(!wandboxCompiler){
@@ -27,6 +63,7 @@ async function runAvailableWandbox(code,stdin){
  return {success,statusType:success?'success':'runtime_error',statusText:success?'Success':'Runtime error',stdout:data.program_output||'',stderr,compileOutput,time:((Date.now()-started)/1000).toFixed(3)+'s',exitCode,provider:'Wandbox '+wandboxCompiler};
 }
 export async function executePython(code,stdin){
+ if(process.env.VERCEL==='1')return executeInVercelSandbox(code,stdin);
  try{
   const headers={'Content-Type':'application/json','Accept':'application/json'};
   if(process.env.JUDGE0_API_KEY){headers['X-RapidAPI-Key']=process.env.JUDGE0_API_KEY;if(process.env.JUDGE0_API_HOST)headers['X-RapidAPI-Host']=process.env.JUDGE0_API_HOST}
