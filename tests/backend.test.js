@@ -89,6 +89,14 @@ test('full local authentication, progression and review flow',async()=>{
   }
   let reg=await call('register',{name:'Student',email:'student@example.test',password:'password123'});
   assert.equal(reg.status,200);const cookie=reg.cookie;
+  const {default:compileHandler}=await import('../api/compile.js');
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>({ok:true,json:async()=>({status:{id:3},stdout:'ok\n'})});
+  try{
+   let status=200,body;const res={setHeader(){},status(n){status=n;return this},json(x){body=x;return this}};
+   await compileHandler({method:'POST',headers:{cookie},body:{language:'python',code:'print("ok")',stdin:''}},res);
+   assert.equal(status,200);assert.equal(body.stdout,'ok\n');
+  }finally{globalThis.fetch=originalFetch}
   assert.equal((await call('level',{id:2},cookie)).status,403);
   const {hashPassword:hashAdmin}=await import('../server/auth.js');
   const {randomUUID:uuid}=await import('node:crypto');

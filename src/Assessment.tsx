@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {api} from './api';
 import {EditorPanel} from './components/EditorPanel';
 import {LANGUAGE_MAP} from './constants/languages';
-import {runCode} from './services/compilerService';
+import {runPython} from './services/pythonExecution';
 import type {AssessmentProps,AssessmentView} from './assessmentTypes';
 
 export function Assessment({id,go,notify,refresh,completed}:AssessmentProps){
@@ -28,7 +28,7 @@ export function Assessment({id,go,notify,refresh,completed}:AssessmentProps){
  const remaining=Math.max(0,Math.ceil((new Date(attempt.started_at).getTime()+3600000-now)/1000));
  function change(code:string){setView(v=>v?({...v,questions:v.questions.map((x,i)=>i===index?{...x,code}:x)}):v)}
  async function save(){if(!view)return;await enqueueSave(view.questions)}
- async function run(){setBusy(true);try{setOutput(await runCode({language:'python',code:q.code,stdin:input}))}catch(e){notify(String(e))}finally{setBusy(false)}}
+ async function run(){setBusy(true);try{setOutput(await runPython({code:q.code,stdin:input}))}catch(e){notify(String(e))}finally{setBusy(false)}}
  async function revealHint(){setBusy(true);try{const result=await api('assessmentHint',{id,questionId:q.id});setView(v=>v?{...v,hint:result.hint,attempt:{...v.attempt,hint_question_id:q.id}}:v)}catch(e){notify(String(e))}finally{setBusy(false)}}
  async function submit(){setBusy(true);try{await save();const r=await api('assessmentSubmit',{id});if(document.fullscreenElement)await document.exitFullscreen();await refresh();if(r.passed)await completed(r.points);else notify(r.pending?'Submitted for review':'Assessment submitted');go('level/'+attempt.level_id)}catch(e){notify(String(e));try{setView(await api('assessmentGet',{id}))}catch{}}finally{setBusy(false)}}
  if(!q)return <div className="panel">This assessment is {attempt.status}. <button className="text-button" onClick={()=>go('level/'+attempt.level_id)}>Return to level</button></div>;

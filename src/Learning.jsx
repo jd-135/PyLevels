@@ -5,7 +5,7 @@ import {PageHeading,levelState} from './App';
 import {EditorPanel} from './components/EditorPanel';
 import {TerminalPanel} from './components/TerminalPanel';
 import {LANGUAGE_MAP} from './constants/languages';
-import {runCode} from './services/compilerService';
+import {runPython} from './services/pythonExecution';
 const python=LANGUAGE_MAP.python;
 export function LevelView({id,data,go,refresh,notify}){
  const [detail,setDetail]=useState(null),[tab,setTab]=useState('Learn'),[selected,setSelected]=useState(''),[busy,setBusy]=useState(false);
@@ -51,7 +51,7 @@ export function ProblemView({id,attemptId,user,data,go,notify,refresh,completed}
  }).catch(e=>notify(e.message));return()=>{live=false;clearTimeout(saveTimer.current);if(latest.current)api('draft',{id,code:latest.current}).catch(()=>{})}},[id,attemptId]);
  useEffect(()=>{if(!attempt)return;const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[attempt]);
  function change(v){setCode(v);latest.current=v;try{localStorage.setItem(draftKey,v)}catch{}clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>api('draft',{id,code:v}).catch(e=>notify(e.message)),650)}
- async function run(input=stdin){if(running.current)return;running.current=true;setBusy('run');setTab('Output');try{const r=await runCode({language:'python',code,stdin:input});setExecution(r)}catch(e){notify(e.message)}finally{running.current=false;setBusy('')}}
+ async function run(input=stdin){if(running.current)return;running.current=true;setBusy('run');setTab('Output');try{const r=await runPython({code,stdin:input});setExecution(r)}catch(e){notify(e.message)}finally{running.current=false;setBusy('')}}
  useEffect(()=>{const key=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'&&e.target.closest('.lab-editor')){e.preventDefault();setExecution(null);setTab('Output')}};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)});
  async function submit(){if(running.current)return;running.current=true;setBusy('submit');try{
   if(attemptId){const r=await api('submit',{id:attemptId,code});setResults(r.results||[]);setTab('Results');setAttempt({...attempt,status:r.pending?'pending':'finished'});if(r.passed)await completed(r.points);else notify(r.pending?'Submitted for faculty review':'Assessment graded');await refresh()}
